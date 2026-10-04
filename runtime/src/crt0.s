@@ -12,8 +12,9 @@
 
 .segment /pm seg_rth;
 		nop; nop; nop; nop;		/* 0x00: reserved */
-___sharc_reset:	jump ___sharc_init;		/* 0x04: reset */
-		nop; nop; nop;
+___sharc_reset:	nop;				/* 0x04: reset.  The first word */
+		jump ___sharc_init;		/* is not executed (ADI's own */
+		nop; nop;			/* 060_hdr.asm notes the same). */
 		rti; nop; nop; nop;		/* 0x08 */
 		rti; nop; nop; nop;		/* 0x0c */
 		rti; nop; nop; nop;		/* 0x10 */

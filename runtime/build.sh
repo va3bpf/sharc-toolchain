@@ -16,7 +16,7 @@ mkdir -p "$B/tools" "$B/c" "$B/cxx" "$R/lib"
 ln -s "$G/gcc/g21k/cpp" "$G/gcc/g21k/cc1" "$G/binutils/asm/a21000" \
       "$G/binutils/link/ld21k" "$B/tools/"
 cc() {
-  ADI_DSP=$G/gcc/adi_dsp "$G/gcc/g21k/g21k" -B"$B/tools/" -mADSP21060 -O2 \
+  ADI_DSP=$G/gcc/adi_dsp "$G/gcc/g21k/g21k" -B"$B/tools/" -mADSP21060 -mainrts -O2 \
     -nostdinc -I"$R/include" "$@"
 }
 
@@ -38,9 +38,11 @@ for f in udivsi3 umodsi3 divsi3 modsi3; do
   cc -DL_$f -c "$R/src/libgcc/divsi3.c" -o "$B/c/$f.o"
 done
 cc -c "$R/src/libgcc/fixunssfdi.c" -o "$B/c/fixunssfdi.o"
-for f in muldi3 divdi3 moddi3 udivdi3 umoddi3 negdi2 lshrdi3 ashldi3 ashrdi3 \
+for f in muldi3 divdi3 moddi3 udivdi3 umoddi3 negdi2 lshrdi3 lshldi3 ashldi3 ashrdi3 \
          udivmoddi4 fixsfdi floatdisf cmpdi2 ucmpdi2; do
-  cc -DADI -DIN_LIBGCC2 -DBITS_PER_UNIT=32 -I"$G/gcc/g21k" -I"$G/gcc/g21k/config" \
+  # libgcc2.c only sees tconfig.h, so pass the tm.h settings it needs.
+  cc -DADI -DIN_LIBGCC2 -DBITS_PER_UNIT=32 -DWORDS_BIG_ENDIAN=1 \
+     -I"$G/gcc/g21k" -I"$G/gcc/g21k/config" \
      -DL_$f -c "$R/src/libgcc/libgcc2.c" -o "$B/c/$f.o"
 done
 python3 "$R/tools/coff21k.py" ar "$R/lib/libc.a" "$B"/c/*.o
