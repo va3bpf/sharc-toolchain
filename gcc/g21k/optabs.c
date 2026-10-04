@@ -3647,26 +3647,41 @@ expand_float (to, from, unsignedp)
       if (GET_CODE (to) != REG || REGNO (to) <= LAST_VIRTUAL_REGISTER)
 	target = gen_reg_rtx (GET_MODE (to));
 
-      /* Convert as signed integer to floating.  */
-      expand_float (target, from, 0);
+      /* If FROM is non-negative, convert it as a signed integer.
+	 Otherwise convert (FROM >> 1) | (FROM & 1) and double the result.
+	 Converting as signed and then adding 2**bitwidth would round
+	 twice when the integer is wider than the float's mantissa (e.g.
+	 0x80000081 to float); keeping the shifted-out bit as a sticky bit
+	 rounds once, correctly.  */
+      {
+	rtx positive = gen_label_rtx ();
+	enum machine_mode imode = GET_MODE (from);
+	rtx half, low;
 
-      /* If FROM is negative (and therefore TO is negative),
-	 correct its value by 2**bitwidth.  */
+	do_pending_stack_adjust ();
+	emit_cmp_insn (from, const0_rtx, GE, NULL_RTX, imode, 0, 0);
+	emit_jump_insn (gen_bge (positive));
 
-      do_pending_stack_adjust ();
-      emit_cmp_insn (from, const0_rtx, GE, NULL_RTX, GET_MODE (from), 0, 0);
-      emit_jump_insn (gen_bge (label));
-      /* On SCO 3.2.1, ldexp rejects values outside [0.5, 1).
-	 Rather than setting up a dconst_dot_5, let's hope SCO
-	 fixes the bug.  */
-      offset = REAL_VALUE_LDEXP (dconst1, GET_MODE_BITSIZE (GET_MODE (from)));
-      temp = expand_binop (GET_MODE (to), add_optab, target,
-			   immed_real_const_1 (offset, GET_MODE (to)),
-			   target, 0, OPTAB_LIB_WIDEN);
-      if (temp != target)
-	emit_move_insn (target, temp);
-      do_pending_stack_adjust ();
-      emit_label (label);
+	half = expand_binop (imode, lshr_optab, from, const1_rtx,
+			     NULL_RTX, 1, OPTAB_LIB_WIDEN);
+	low = expand_binop (imode, and_optab, from, const1_rtx,
+			    NULL_RTX, 1, OPTAB_LIB_WIDEN);
+	half = expand_binop (imode, ior_optab, half, low,
+			     NULL_RTX, 1, OPTAB_LIB_WIDEN);
+	expand_float (target, half, 0);
+	temp = expand_binop (GET_MODE (to), add_optab, target, target,
+			     target, 0, OPTAB_LIB_WIDEN);
+	if (temp != target)
+	  emit_move_insn (target, temp);
+	do_pending_stack_adjust ();
+	emit_jump_insn (gen_jump (label));
+	emit_barrier ();
+
+	emit_label (positive);
+	expand_float (target, from, 0);
+	do_pending_stack_adjust ();
+	emit_label (label);
+      }
     }
   else
 #endif
