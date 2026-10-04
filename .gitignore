@@ -42,3 +42,7 @@
 
 /runtime/build/
 /runtime/lib/
+
+/sim/sharcsim
+/tests/out/
+/tests/torture/
