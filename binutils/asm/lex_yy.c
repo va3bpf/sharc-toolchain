@@ -1,3 +1,4 @@
+extern unsigned long strtoul ();
 # include "stdio.h"
 # define U(x) x
 # define NLSTATE yyprevious=YYNEWLINE
@@ -143,13 +144,15 @@ case 9:
 break;
 case 10:
 				{
-					    yylval.lval = atol(yytext);
+					    /* strtoul, not atol: atol clamps at LONG_MAX on a 32-bit host,
+					       so -2147483648 assembled as -2147483647. */
+					    yylval.lval = (long)strtoul(yytext, NULL, 10);
 					    LEX_RETURN( INT_CONST );
 					}
 break;
 case 11:
 			{
-					    yylval.lval = atol(&yytext[2]);
+					    yylval.lval = (long)strtoul(&yytext[2], NULL, 10);
 					    LEX_RETURN( INT_CONST );
 					}
 break;

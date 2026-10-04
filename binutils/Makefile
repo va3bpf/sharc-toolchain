@@ -30,7 +30,7 @@ FILES = Makefile make.def config.def.in README TODO COPYING configure.in \
 all: configure config.h
 	@for a in ${DIRS}; do                     \
 		if ! (cd $$a && ${MAKE} all) then \
-			exit;                     \
+			exit 1;                   \
 		fi;                               \
 	done
 
