@@ -1,0 +1,84 @@
+#!/bin/sh
+# Compiler driver for SHARC (ADSP-2106x) programs, built from open tools:
+#   C        -> g21k
+#   C++      -> EDG front end (SHARC build, C output) -> g21k
+#   assembly -> g21k's preprocessor and a21000
+# Without -c or -S it links with the runtime in runtime/lib, which must be
+# built first (runtime/build.sh).
+#
+#   sharc-cc [-c|-S] [-o out] [-O..] [-g] [-I dir] [-D..] [-U..] [--c++NN]
+#            [-a file.ach] files...      (.c .cpp .cc .cxx .s .o .a)
+#
+# Installed as sharc-c++ too; both behave the same, choosing the language
+# from each file's suffix.
+set -e
+G=$(cd "$(dirname "$0")" && pwd)
+R=$G/runtime
+EDG=${EDG:-$HOME/GitHub/edgcpp}
+T=$(mktemp -d "${TMPDIR:-/tmp}/sharc-cc.XXXXXX")
+trap 'rm -rf "$T"' EXIT
+mkdir "$T/tools"
+ln -s "$G/gcc/g21k/cpp" "$G/gcc/g21k/cc1" "$G/binutils/asm/a21000" \
+      "$G/binutils/link/ld21k" "$T/tools/"
+
+mode=link out= std=--c++20 ach=$R/sharc21060.ach
+ccopts= cppopts= inputs=
+while [ $# -gt 0 ]; do
+  case $1 in
+    -c) mode=compile ;;
+    -S) mode=asm ;;
+    -o) out=$2; shift ;;
+    -a) ach=$2; shift ;;
+    --c++*) std=$1 ;;
+    -I) cppopts="$cppopts -I$2"; shift ;;
+    -I*|-D*|-U*) cppopts="$cppopts $1" ;;
+    -*) ccopts="$ccopts $1" ;;
+    *) inputs="$inputs $1" ;;
+  esac
+  shift
+done
+[ -n "$inputs" ] || { echo "sharc-cc: no input files" >&2; exit 1; }
+
+g21k() {
+  ADI_DSP=$G/gcc/adi_dsp "$G/gcc/g21k/g21k" -B"$T/tools/" -mADSP21060 \
+    -nostdinc -I"$R/include" $cppopts $ccopts "$@"
+}
+
+# Compile one source file to $2 (.o, or .s with -S).
+compile() {
+  src=$1 dst=$2 flag=-c
+  [ $mode = asm ] && flag=-S
+  case $src in
+    *.cpp|*.cc|*.cxx)
+      c=$T/$(basename "${src%.*}").c
+      EDG_BASE=$EDG/bases/sharc21k "$EDG/build/sharc/bin/cpfe" $std \
+        --no_exceptions $cppopts --sys_include="$EDG/include_c++" \
+        --sys_include="$R/include" --gen_c_file_name "$c" "$src"
+      g21k $flag "$c" -o "$dst" ;;
+    *.c|*.s) g21k $flag "$src" -o "$dst" ;;
+    *) echo "sharc-cc: don't know how to compile $src" >&2; exit 1 ;;
+  esac
+}
+
+if [ $mode != link ]; then
+  set -- $inputs
+  [ -z "$out" ] || [ $# -eq 1 ] || { echo "sharc-cc: -o with several inputs" >&2; exit 1; }
+  for src; do
+    ext=.o; [ $mode = asm ] && ext=.s
+    compile "$src" "${out:-$(basename "${src%.*}")$ext}"
+  done
+  exit 0
+fi
+
+objs=
+for src in $inputs; do
+  case $src in
+    *.o|*.a) objs="$objs $src" ;;
+    *) o=$T/$(basename "${src%.*}").o; compile "$src" "$o"; objs="$objs $o" ;;
+  esac
+done
+# Static initialisers run by start.c before main.
+python3 "$R/tools/coff21k.py" ctors "$T/ctors.c" $objs
+g21k -c "$T/ctors.c" -o "$T/ctors.o"
+"$G/binutils/link/ld21k" -a "$ach" -o "${out:-a.exe}" "$R/lib/crt0.o" $objs \
+  "$T/ctors.o" "$R/lib/libcxx.a" "$R/lib/libc.a"

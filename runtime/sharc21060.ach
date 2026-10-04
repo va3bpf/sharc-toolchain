@@ -1,0 +1,23 @@
+.system g21k_runtime_ADSP21060;
+! Memory map for programs linked with the g21k runtime (crt0.asm).
+! The seg_stak and seg_heap lengths must match the arrays in crt0.asm.
+
+.processor = ADSP21060;
+
+!       32 interrupt vectors of 4 instructions, bank 0
+.segment/ram/begin = 0x00020000 /end = 0x0002007f /pm   seg_rth;
+!       ld21k always emits a small table of ADI runtime variables for C
+!       objects (stack and heap bounds, bank settings); crt0 does not use it.
+.segment/ram/begin = 0x00020080 /end = 0x000200ff /pm   seg_init;
+!       code, bank 0
+.segment/ram/begin = 0x00020100 /end = 0x00023fff /pm   seg_pmco;
+!       32-bit data in program memory, bank 0
+.segment/ram/begin = 0x00026000 /end = 0x0002ffff /pm /WIDTH=32  seg_pmda;
+!       data, bank 1
+.segment/ram/begin = 0x00030000 /end = 0x00037fff /dm /WIDTH=32  seg_dmda;
+!       heap, bank 1
+.segment/ram/begin = 0x00038000 /end = 0x0003bfff /dm /WIDTH=32  seg_heap;
+!       stack, bank 1
+.segment/ram/begin = 0x0003c000 /end = 0x0003ffff /dm /WIDTH=32  seg_stak;
+
+.endsys;
