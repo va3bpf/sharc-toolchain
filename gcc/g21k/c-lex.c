@@ -1601,10 +1601,9 @@ yylex ()
 	       though which assumed that long was exactly 32 bits and long
 	       long was exactly 64 bits.  */
 
-	    if (spec_long_long)
-	      bytes = TYPE_PRECISION (long_long_integer_type_node) / 8;
-	    else
-	      bytes = TYPE_PRECISION (long_integer_type_node) / 8;
+	    /* Constants that do not fit in unsigned long become long long
+	       below, so only warn when they do not fit that either.  */
+	    bytes = TYPE_PRECISION (long_long_integer_type_node) / 8;
 
 	    warn = overflow;
 	    for (i = bytes; i < TOTAL_PARTS; i++)
@@ -1671,7 +1670,10 @@ yylex ()
 		else if (! spec_unsigned && !spec_long_long
 			 && int_fits_type_p (yylval.ttype, long_integer_type_node))
 		  ansi_type = long_integer_type_node;
-		else if (! spec_long_long)
+		/* A constant too large for unsigned long becomes long long,
+		   as in C99 and later GCCs, rather than being truncated.  */
+		else if (! spec_long_long
+			 && int_fits_type_p (yylval.ttype, long_unsigned_type_node))
 		  ansi_type = long_unsigned_type_node;
 		else if (! spec_unsigned
 			 /* Verify value does not overflow into sign bit.  */
