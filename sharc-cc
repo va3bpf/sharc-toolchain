@@ -10,7 +10,10 @@
 #            [-a file.ach] files...      (.c .cpp .cc .cxx .s .o .a)
 #
 # Installed as sharc-c++ too; both behave the same, choosing the language
-# from each file's suffix.
+# from each file's suffix.  Templates are instantiated with internal linkage
+# in each file that uses them (EDG's "local" mode), since g21k's output has
+# no weak symbols; a static data member of a class template is therefore
+# separate in each file.
 set -e
 G=$(cd "$(dirname "$0")" && pwd)
 R=$G/runtime
@@ -32,6 +35,9 @@ while [ $# -gt 0 ]; do
     --c++*) std=$1 ;;
     -I) cppopts="$cppopts -I$2"; shift ;;
     -I*|-D*|-U*) cppopts="$cppopts $1" ;;
+    -O0) ;;     # g21k does not know -O0; no -O already means unoptimised
+    -O1|-Os) ccopts="$ccopts -O" ;;     # g21k only knows -O and -O2
+    -O3) ccopts="$ccopts -O2" ;;
     -*) ccopts="$ccopts $1" ;;
     *) inputs="$inputs $1" ;;
   esac
@@ -39,8 +45,15 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$inputs" ] || { echo "sharc-cc: no input files" >&2; exit 1; }
 
+# -mainrts: main returns to start.c like any function; by default g21k
+# jumps from main straight to exit with the status in r0, but exit takes it
+# in r4 like any other call.
+# -fno-strength-reduce: GCC 2.3.3's loop strength reduction miscompiles some
+# loops (e.g. gcc.c-torture 20000731-2, loop-4b); pass -fstrength-reduce to
+# turn it back on.
+case $ccopts in *-fstrength-reduce*) ;; *) ccopts="-fno-strength-reduce $ccopts" ;; esac
 g21k() {
-  ADI_DSP=$G/gcc/adi_dsp "$G/gcc/g21k/g21k" -B"$T/tools/" -mADSP21060 \
+  ADI_DSP=$G/gcc/adi_dsp "$G/gcc/g21k/g21k" -B"$T/tools/" -mADSP21060 -mainrts \
     -nostdinc -I"$R/include" $cppopts $ccopts "$@"
 }
 
@@ -52,7 +65,7 @@ compile() {
     *.cpp|*.cc|*.cxx)
       c=$T/$(basename "${src%.*}").c
       EDG_BASE=$EDG/bases/sharc21k "$EDG/build/sharc/bin/cpfe" $std \
-        --no_exceptions $cppopts --sys_include="$EDG/include_c++" \
+        --no_exceptions --instantiate=local $cppopts --sys_include="$EDG/include_c++" \
         --sys_include="$R/include" --gen_c_file_name "$c" "$src"
       g21k $flag "$c" -o "$dst" ;;
     *.c|*.s) g21k $flag "$src" -o "$dst" ;;
