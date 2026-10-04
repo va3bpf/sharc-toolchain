@@ -3260,7 +3260,17 @@ fold (expr)
 		    != TYPE_PRECISION (TREE_TYPE (t))))
 	  && ! (TREE_CODE (TREE_TYPE (t)) == POINTER_TYPE
 		&& (TYPE_PRECISION (TREE_TYPE (TREE_OPERAND (TREE_OPERAND (t, 0), 0)))
-		    != TYPE_PRECISION (TREE_TYPE (TREE_OPERAND (t, 0))))))
+		    != TYPE_PRECISION (TREE_TYPE (TREE_OPERAND (t, 0)))))
+	  /* The precision rules above are for integer conversions.  For a
+	     conversion to floating point, the intermediate integer type
+	     decides whether the value is read as signed or unsigned, so it
+	     can only go if it is a lossless widening of the same signedness:
+	     (float)(unsigned long long)x must not become (float)x. */
+	  && ! (code == FLOAT_EXPR
+		&& (TREE_UNSIGNED (TREE_TYPE (TREE_OPERAND (t, 0)))
+		    != TREE_UNSIGNED (TREE_TYPE (TREE_OPERAND (TREE_OPERAND (t, 0), 0)))
+		    || TYPE_PRECISION (TREE_TYPE (TREE_OPERAND (t, 0)))
+		       < TYPE_PRECISION (TREE_TYPE (TREE_OPERAND (TREE_OPERAND (t, 0), 0))))))
 	return convert (TREE_TYPE (t), TREE_OPERAND (TREE_OPERAND (t, 0), 0));
 
       if (TREE_CODE (TREE_OPERAND (t, 0)) == MODIFY_EXPR
