@@ -193,10 +193,10 @@ extern char *getenv ();
 extern FILE *fdopen ();
 extern char *version_string;
 extern struct tm *localtime ();
-extern int sys_nerr;
+#define sys_nerr 4096
 
 /*EK* clashes with glibc: */
-/* extern char *sys_errlist[]; */
+/* extern char *strerror(); */
 
 #ifndef errno
 extern int errno;
@@ -7824,7 +7824,7 @@ error_from_errno (name)
     fprintf (stderr, "%s:%d: ", ip->nominal_fname, ip->lineno);
 
   if (errno < sys_nerr)
-    fprintf (stderr, "%s: %s\n", name, sys_errlist[errno]);
+    fprintf (stderr, "%s: %s\n", name, strerror(errno));
   else
     fprintf (stderr, "%s: undocumented I/O error\n", name);
 
@@ -8729,7 +8729,7 @@ perror_with_name (name)
 {
   fprintf (stderr, "%s: ", progname);
   if (errno < sys_nerr)
-    fprintf (stderr, "%s: %s\n", name, sys_errlist[errno]);
+    fprintf (stderr, "%s: %s\n", name, strerror(errno));
   else
     fprintf (stderr, "%s: undocumented I/O error\n", name);
   errors++;

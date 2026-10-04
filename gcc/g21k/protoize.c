@@ -80,7 +80,7 @@ the Free Software Foundation, 675 Mass Ave, Cambridge, MA 02139, USA.  */
 #undef getopt
 
 extern int errno;
-extern char *sys_errlist[];
+
 extern char *version_string;
 
 /* Systems which are compatible only with POSIX 1003.1-1988 (but *not*
@@ -1409,7 +1409,7 @@ find_file (filename, do_not_stat)
           if (my_stat (filename, &stat_buf) == -1)
             {
               fprintf (stderr, "%s: %s: can't get status: %s\n",
-		       pname, shortpath (NULL, filename), sys_errlist[errno]);
+		       pname, shortpath (NULL, filename), strerror(errno));
               stat_buf.st_mtime = (time_t) -1;
             }
         }
@@ -2003,7 +2003,7 @@ gen_aux_info_file (base_filename)
       if (child_pid == -1)
         {
           fprintf (stderr, "%s: could not fork process: %s\n",
-		   pname, sys_errlist[errno]);
+		   pname, strerror(errno));
           return 0;
         }
 
@@ -2031,7 +2031,7 @@ gen_aux_info_file (base_filename)
         if (wait (&wait_status) == -1)
           {
             fprintf (stderr, "%s: wait failed: %s\n",
-		     pname, sys_errlist[errno]);
+		     pname, strerror(errno));
             return 0;
           }
 	if ((wait_status & 0x7F) != 0)
@@ -2058,7 +2058,7 @@ gen_aux_info_file (base_filename)
 	  write (f, ": ", 2);
 	  write (f, compile_params[0], strlen (compile_params[0]));
 	  write (f, ": ", 2);
-	  write (f, sys_errlist[e], strlen (sys_errlist[e]));
+	  write (f, strerror(e), strlen (strerror(e)));
 	  write (f, "\n", 1);
           _exit (1);
         }
@@ -2118,7 +2118,7 @@ start_over: ;
 	{
 	  fprintf (stderr, "%s: can't read aux info file `%s': %s\n",
 		   pname, shortpath (NULL, aux_info_filename),
-		   sys_errlist[errno]);
+		   strerror(errno));
 	  errors++;
 	  return;
 	}
@@ -2146,7 +2146,7 @@ start_over: ;
 	{
 	  fprintf (stderr, "%s: can't read aux info file `%s': %s\n",
 		   pname, shortpath (NULL, aux_info_filename),
-		   sys_errlist[errno]);
+		   strerror(errno));
 	  errors++;
 	  return;
 	}
@@ -2161,7 +2161,7 @@ start_over: ;
       {
         fprintf (stderr, "%s: can't get status of aux info file `%s': %s\n",
 		 pname, shortpath (NULL, aux_info_filename),
-		 sys_errlist[errno]);
+		 strerror(errno));
         errors++;
         return;
       }
@@ -2188,7 +2188,7 @@ start_over: ;
 	  {
 	    fprintf (stderr, "%s: can't get status of aux info file `%s': %s\n",
 		     pname, shortpath (NULL, base_source_filename),
-		     sys_errlist[errno]);
+		     strerror(errno));
 	    errors++;
 	    return;
 	  }
@@ -2209,7 +2209,7 @@ start_over: ;
       {
         fprintf (stderr, "%s: can't open aux info file `%s' for reading: %s\n",
 		 pname, shortpath (NULL, aux_info_filename),
-		 sys_errlist[errno]);
+		 strerror(errno));
         return;
       }
   
@@ -2225,7 +2225,7 @@ start_over: ;
       {
         fprintf (stderr, "%s: error reading aux info file `%s': %s\n",
 		 pname, shortpath (NULL, aux_info_filename),
-		 sys_errlist[errno]);
+		 strerror(errno));
         free (aux_info_base);
         close (aux_info_file);
         return;
@@ -2237,7 +2237,7 @@ start_over: ;
       {
         fprintf (stderr, "%s: error closing aux info file `%s': %s\n",
 		 pname, shortpath (NULL, aux_info_filename),
-		 sys_errlist[errno]);
+		 strerror(errno));
         free (aux_info_base);
         close (aux_info_file);
         return;
@@ -2251,7 +2251,7 @@ start_over: ;
     if (my_unlink (aux_info_filename) == -1)
       fprintf (stderr, "%s: can't delete aux info file `%s': %s\n",
 	       pname, shortpath (NULL, aux_info_filename),
-	       sys_errlist[errno]);
+	       strerror(errno));
 
   /* Save a pointer into the first line of the aux_info file which
      contains the filename of the directory from which the compiler
@@ -2317,7 +2317,7 @@ start_over: ;
                   {
                     fprintf (stderr, "%s: can't delete file `%s': %s\n",
 			     pname, shortpath (NULL, aux_info_filename),
-			     sys_errlist[errno]);
+			     strerror(errno));
                     return;
                   }
                 goto start_over;
@@ -2392,7 +2392,7 @@ rename_c_file (hp)
     {
       fprintf (stderr, "%s: warning: can't link file `%s' to `%s': %s\n",
 	       pname, shortpath (NULL, filename),
-	       shortpath (NULL, new_filename), sys_errlist[errno]);
+	       shortpath (NULL, new_filename), strerror(errno));
       errors++;
       return;
     }
@@ -2400,7 +2400,7 @@ rename_c_file (hp)
   if (my_unlink (filename) == -1)
     {
       fprintf (stderr, "%s: warning: can't delete file `%s': %s\n",
-	       pname, shortpath (NULL, filename), sys_errlist[errno]);
+	       pname, shortpath (NULL, filename), strerror(errno));
       errors++;
       return;
     }
@@ -4096,7 +4096,7 @@ edit_file (hp)
   if (my_stat ((char *)convert_filename, &stat_buf) == -1)
     {
       fprintf (stderr, "%s: can't get status for file `%s': %s\n",
-	       pname, shortpath (NULL, convert_filename), sys_errlist[errno]);
+	       pname, shortpath (NULL, convert_filename), strerror(errno));
       return;
     }
   orig_size = stat_buf.st_size;
@@ -4131,7 +4131,7 @@ edit_file (hp)
       {
         fprintf (stderr, "%s: can't open file `%s' for reading: %s\n",
 		 pname, shortpath (NULL, convert_filename),
-		 sys_errlist[errno]);
+		 strerror(errno));
         return;
       }
 
@@ -4144,7 +4144,7 @@ edit_file (hp)
         close (input_file);
         fprintf (stderr, "\n%s: error reading input file `%s': %s\n",
 		 pname, shortpath (NULL, convert_filename),
-		 sys_errlist[errno]);
+		 strerror(errno));
         return;
       }
 
@@ -4177,7 +4177,7 @@ edit_file (hp)
       {
         fprintf (stderr, "%s: can't create/open clean file `%s': %s\n",
 		 pname, shortpath (NULL, clean_filename),
-		 sys_errlist[errno]);
+		 strerror(errno));
         return;
       }
   
@@ -4185,7 +4185,7 @@ edit_file (hp)
   
     if (write (clean_file, new_clean_text_base, clean_size) != clean_size)
       fprintf (stderr, "%s: error writing file `%s': %s\n",
-	       pname, shortpath (NULL, clean_filename), sys_errlist[errno]);
+	       pname, shortpath (NULL, clean_filename), strerror(errno));
   
     close (clean_file);
   }
@@ -4288,7 +4288,7 @@ edit_file (hp)
 		       pname,
 		       shortpath (NULL, convert_filename),
 		       shortpath (NULL, new_filename),
-		       sys_errlist[errno]);
+		       strerror(errno));
               return;
             }
         }
@@ -4297,7 +4297,7 @@ edit_file (hp)
   if (my_unlink (convert_filename) == -1)
     {
       fprintf (stderr, "%s: can't delete file `%s': %s\n",
-	       pname, shortpath (NULL, convert_filename), sys_errlist[errno]);
+	       pname, shortpath (NULL, convert_filename), strerror(errno));
       return;
     }
 
@@ -4310,7 +4310,7 @@ edit_file (hp)
       {
         fprintf (stderr, "%s: can't create/open output file `%s': %s\n",
 		 pname, shortpath (NULL, convert_filename),
-		 sys_errlist[errno]);
+		 strerror(errno));
         return;
       }
   
@@ -4322,7 +4322,7 @@ edit_file (hp)
       if (write (output_file, repl_text_base, out_size) != out_size)
         fprintf (stderr, "%s: error writing file `%s': %s\n",
 		 pname, shortpath (NULL, convert_filename),
-		 sys_errlist[errno]);
+		 strerror(errno));
     }
   
     close (output_file);
@@ -4339,7 +4339,7 @@ edit_file (hp)
   /* The cast avoids an erroneous warning on AIX.  */
   if (my_chmod ((char *)convert_filename, stat_buf.st_mode) == -1)
     fprintf (stderr, "%s: can't change mode of file `%s': %s\n",
-	     pname, shortpath (NULL, convert_filename), sys_errlist[errno]);
+	     pname, shortpath (NULL, convert_filename), strerror(errno));
 
   /* Note:  We would try to change the owner and group of the output file
      to match those of the input file here, except that may not be a good
@@ -4482,7 +4482,7 @@ main (argc, argv)
   if (!cwd_buffer)
     {
       fprintf (stderr, "%s: cannot get working directory: %s\n",
-	       pname, sys_errlist[errno]);
+	       pname, strerror(errno));
       exit (1);
     }
 

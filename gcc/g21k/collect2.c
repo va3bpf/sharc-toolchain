@@ -230,15 +230,15 @@ char *
 my_strerror (e)
      int e;
 {
-  extern char *sys_errlist[];
-  extern int sys_nerr;
+
+  #define sys_nerr 4096
   static char buffer[30];
 
   if (!e)
     return "";
 
   if (e > 0 && e < sys_nerr)
-    return sys_errlist[e];
+    return strerror(e);
 
   sprintf (buffer, "Unknown error %d", e);
   return buffer;

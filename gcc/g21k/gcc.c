@@ -165,13 +165,13 @@ extern int errno;
 #endif
 
 #ifndef sys_nerr
-extern int sys_nerr;
+#define sys_nerr 4096
 #endif
 #ifndef HAVE_STRERROR
 #if defined(bsd4_4)
-extern const char *const sys_errlist[];
+
 #else
-extern char *sys_errlist[]; /*EK* sys_errlist clashes with glibc */
+
 #endif
 #else
 extern char *strerror();
@@ -971,7 +971,7 @@ my_strerror(e)
     return "";
 
   if (e > 0 && e < sys_nerr)
-    return sys_errlist[e];
+    return strerror(e);
 
   sprintf (buffer, "Unknown error %d", e);
   return buffer;
