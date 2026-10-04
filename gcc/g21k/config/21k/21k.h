@@ -283,7 +283,9 @@ pmda_section()								\
 
 #define ASM_OUTPUT_INT(FILE,VALUE)     output_addr_const (FILE, VALUE)
 
-#define ASM_OUTPUT_SHORT(FILE,VALUE)   output_addr_const (FILE, VALUE)
+/* With 32-bit units, a two-unit integer is a 64-bit long long: print it as
+   two words, most significant first, as ASM_OUTPUT_DOUBLE does. */
+#define ASM_OUTPUT_SHORT(FILE,VALUE)   output_double_word_int (FILE, VALUE)
 
 #define ASM_OUTPUT_CHAR(FILE,VALUE)    output_addr_const (FILE, VALUE)
 

@@ -5382,3 +5382,32 @@ init_function_profiler()
 }
 
 #endif   /** ADI_PROFILER **/
+
+/* Output the two-word (long long) integer constant X for ASM_OUTPUT_SHORT,
+   high word first. */
+void
+output_double_word_int (file, x)
+     FILE *file;
+     rtx x;
+{
+  unsigned long high, low;
+
+  if (GET_CODE (x) == CONST_INT)
+    {
+      low = INTVAL (x);
+      high = INTVAL (x) < 0 ? 0xffffffff : 0;
+    }
+  else if (GET_CODE (x) == CONST_DOUBLE)
+    {
+      low = CONST_DOUBLE_LOW (x);
+      high = CONST_DOUBLE_HIGH (x);
+    }
+  else
+    {
+      /* An address: it fits in the low word. */
+      fprintf (file, "0,");
+      output_addr_const (file, x);
+      return;
+    }
+  fprintf (file, "0x%lx,0x%lx", high & 0xffffffff, low & 0xffffffff);
+}
