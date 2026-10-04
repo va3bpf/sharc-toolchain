@@ -36,7 +36,7 @@
 #define IS_21020      (processor == ADSP_21020)
 #define IS_21040      (processor == ADSP_21040)
 
-#define IDENTIFIER_LENGTH   32
+#define IDENTIFIER_LENGTH   1024    /* was 32; C++ mangled names are longer */
 #define FREAD(ptr,size,count,stream)  fread( (char *) ptr, size, count, stream)
 #define FWRITE(ptr,size,count,stream)  fwrite( (char *) ptr, size, count, stream)
 
