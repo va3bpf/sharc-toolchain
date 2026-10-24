@@ -5,7 +5,7 @@ for programs built with `sharc-cc` / `sharc-c++` (in the directory above).
 
 Build it once, after g21k and the SHARC build of the EDG front end:
 
-    runtime/build.sh            # EDG checkout in $EDG, default ~/GitHub/edgcpp
+    runtime/build.sh            # EDG checkout in $EDG, default ../edgcpp
 
 This produces `lib/crt0.o`, `lib/libc.a` and `lib/libcxx.a`. Linking without
 `-c`/`-S` then just works:

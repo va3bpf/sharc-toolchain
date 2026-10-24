@@ -1,11 +1,8 @@
 # Tests
 
 Everything here runs SHARC programs under `sim/sharcsim`, a standalone
-ADSP-21060 simulator built on MAME's SHARC interpreter. Build it and the
-runtime first:
-
-    make -C sim
-    runtime/build.sh
+ADSP-21060 simulator built on MAME's SHARC interpreter. Build everything
+first with `./build.sh`.
 
 ## Differential tests
 

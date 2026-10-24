@@ -17,7 +17,7 @@
 set -e
 G=$(cd "$(dirname "$0")" && pwd)
 R=$G/runtime
-EDG=${EDG:-$HOME/GitHub/edgcpp}
+EDG=${EDG:-$G/edgcpp}
 T=$(mktemp -d "${TMPDIR:-/tmp}/sharc-cc.XXXXXX")
 trap 'rm -rf "$T"' EXIT
 mkdir "$T/tools"

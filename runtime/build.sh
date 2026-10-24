@@ -3,11 +3,11 @@
 # helpers) and lib/libcxx.a (the EDG C++ runtime, compiled through the
 # SHARC build of the EDG front end).
 #
-#   runtime/build.sh            (EDG checkout: $EDG, default ~/GitHub/edgcpp)
+#   runtime/build.sh            (EDG checkout: $EDG, default the edgcpp submodule)
 set -e
 R=$(cd "$(dirname "$0")" && pwd)
 G=$(dirname "$R")
-EDG=${EDG:-$HOME/GitHub/edgcpp}
+EDG=${EDG:-$G/edgcpp}
 B=$R/build
 rm -rf "$B" "$R/lib"
 mkdir -p "$B/tools" "$B/c" "$B/cxx" "$R/lib"

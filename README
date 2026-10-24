@@ -1,1 +1,13 @@
 This project is based on sources, downloaded from http://download.gna.org/ueagleatm/.
+
+To build the whole toolchain (g21k, the binutils, the EDG C++ front end in
+the edgcpp submodule, the runtime and the sharcsim simulator):
+
+    ./build.sh
+
+build.sh fetches the submodule if it is missing.
+
+The build doesn't need edgcpp's tests or prebuilt builtins (3.7 GB); to
+remove them from the checkout:
+
+    git -C edgcpp sparse-checkout set --no-cone '/*' '!/tests/' '!/dev_tools/builtins/'

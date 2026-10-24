@@ -1,0 +1,5 @@
+[submodule "edgcpp"]
+	path = edgcpp
+	url = https://github.com/stellar-aria/edgcpp
+	branch = sharc
+	shallow = true
