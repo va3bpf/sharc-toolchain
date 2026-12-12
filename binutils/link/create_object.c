@@ -209,7 +209,11 @@ void create_c_object( void )
 
 /* No line number entries */
 
-/* Generate data section */
+/* Generate data section. A word here is Init_word_size bytes (6 in PM),
+   port_put_long() fills only the first 4: the other 2 would be whatever
+   the stack held, and the linked program would differ from one link to
+   the next. */
+    memset(long_buff, 0, sizeof long_buff);
     for( i=0; i<C_SYMBOL_COUNT - 1; i++)
     {
 	port_put_long( C_init_list[i], long_buff );
