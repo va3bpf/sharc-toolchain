@@ -61,6 +61,12 @@ int main(void)
   out_str(s); putchar('\n');
   memmove(s, s + 2, 10);                        /* overlapping, backward */
   out_str(s); putchar('\n');
+  {
+    const char *h = "hello, sharc";
+    out_i("strchr_at", (int)(strchr(h, 's') - h));
+    out_i("strchr_none", strchr(h, 'z') == 0);
+    out_i("strchr_nul", (int)(strchr(h, 0) - h));
+  }
   memset(t, 'x', 5);
   t[5] = 0;
   out_str(t); putchar('\n');

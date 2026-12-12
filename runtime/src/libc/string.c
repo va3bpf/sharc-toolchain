@@ -128,3 +128,21 @@ char *strcpy(char *dst, const char *src)
   return __strcpyDD(dst, src);
 }
 #endif
+
+#ifdef L_strchr
+/* the first c in s (its terminating 0 counts: c 0 finds it); 0 if none */
+char *__strchrD(const char *s, int c)
+{
+  for (;; s++) {
+    if (*s == (char)c)
+      return (char *)s;
+    if (*s == 0)
+      return 0;
+  }
+}
+
+char *strchr(const char *s, int c)
+{
+  return __strchrD(s, c);
+}
+#endif
