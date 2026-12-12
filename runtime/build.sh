@@ -4,7 +4,10 @@
 # SHARC build of the EDG front end).
 #
 #   runtime/build.sh            (EDG checkout: $EDG, default the edgcpp submodule)
+#   runtime/build.sh --c-only   crt0.o and libc.a only, no EDG needed
 set -e
+cxx=1
+[ "$1" = --c-only ] && cxx=0
 R=$(cd "$(dirname "$0")" && pwd)
 G=$(dirname "$R")
 EDG=${EDG:-$G/edgcpp}
@@ -46,6 +49,11 @@ for f in muldi3 divdi3 moddi3 udivdi3 umoddi3 negdi2 lshrdi3 lshldi3 ashldi3 ash
      -DL_$f -c "$R/src/libgcc/libgcc2.c" -o "$B/c/$f.o"
 done
 python3 "$R/tools/coff21k.py" ar "$R/lib/libc.a" "$B"/c/*.o
+
+if [ $cxx = 0 ]; then
+  echo "built $R/lib: crt0.o libc.a (C only)"
+  exit 0
+fi
 
 # The EDG runtime is C++ (in .c files); translate it to C, then compile.
 # Left out: c99_complex (needs _Float16) and new_aligned (needs

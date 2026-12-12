@@ -7,6 +7,14 @@ the edgcpp submodule, the runtime and the sharcsim simulator):
 
 build.sh fetches the submodule if it is missing.
 
+For C alone, without the EDG front end (not fetched, not built; sharc-cc
+then compiles C and assembly):
+
+    ./build.sh --c-only
+
+Neither build needs gcc-multilib: without it, build.sh points -m32 at the
+host's x86_64 kernel headers, which cover i386 too.
+
 The build doesn't need edgcpp's tests or prebuilt builtins (3.7 GB); to
 remove them from the checkout:
 

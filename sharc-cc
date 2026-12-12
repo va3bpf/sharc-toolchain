@@ -93,5 +93,8 @@ done
 # Static initialisers run by start.c before main.
 python3 "$R/tools/coff21k.py" ctors "$T/ctors.c" $objs
 g21k -c "$T/ctors.c" -o "$T/ctors.o"
+# The C++ runtime only when it was built: a C-only toolchain has no libcxx.a.
+cxxlib=
+[ -f "$R/lib/libcxx.a" ] && cxxlib=$R/lib/libcxx.a
 "$G/binutils/link/ld21k" -a "$ach" -o "${out:-a.exe}" "$R/lib/crt0.o" $objs \
-  "$T/ctors.o" "$R/lib/libcxx.a" "$R/lib/libc.a"
+  "$T/ctors.o" $cxxlib "$R/lib/libc.a"
