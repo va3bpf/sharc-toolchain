@@ -1,13 +1,15 @@
 #!/bin/sh
 # Compiler driver for SHARC (ADSP-2106x, ADSP-2147x) programs, built from
 # open tools:
-#   C        -> g21k
+#   C        -> g21k (C89 with GCC 2.3.3's extensions)
+#   C99/C11  -> EDG front end (C mode, C89 output) -> g21k, with -std=
 #   C++      -> EDG front end (SHARC build, C output) -> g21k
 #   assembly -> g21k's preprocessor and a21000
 # Without -c or -S it links with the runtime in runtime/lib, which must be
 # built first (runtime/build.sh).
 #
 #   sharc-cc [-c|-S] [-o out] [-O..] [-g] [-I dir] [-D..] [-U..] [--c++NN]
+#            [-std=c89|c99|c11|c17] [-mstack-size=WORDS] [-mheap-size=WORDS]
 #            [-mADSP21060|-mADSP21478] [-a file.ach] files...
 #                                         (.c .cpp .cc .cxx .s .o .a)
 #
@@ -15,6 +17,18 @@
 # vector.  -mADSP21478 assembles with the 2147x register numbers and links
 # with runtime/sharc21478.ach and runtime/lib/21478: no vector table, entry
 # at ___sharc_entry, for a boot kernel to load and jump to.
+#
+# -std=c99, c11 or c17 compiles .c files with EDG in that C mode: it turns
+# them into C89 (declarations hoisted, for-loop declarations, _Bool,
+# designated initialisers, inline functions inlined or made static) for
+# g21k.  The default, -std=c89, gives .c files to g21k as they are.  The
+# SHARC has no 8- or 16-bit types in either mode: char is a 32-bit word.
+#
+# -mstack-size= and -mheap-size= (words, decimal or 0x..) build crt0 again
+# with a stack and a heap of that size; the .ach file given with -a must
+# allot seg_stak and seg_heap at least as much.  The defaults are the
+# runtime's (ADSP-21478: 0x1f00 and 0x2000 words).  The heap takes at
+# least 2 words; a program without malloc needs no more.
 #
 # Installed as sharc-c++ too; both behave the same, choosing the language
 # from each file's suffix.  Templates are instantiated with internal linkage
@@ -31,7 +45,7 @@ mkdir "$T/tools"
 ln -s "$G/gcc/g21k/cpp" "$G/gcc/g21k/cc1" "$G/binutils/asm/a21000" \
       "$G/binutils/link/ld21k" "$T/tools/"
 
-mode=link out= std=--c++20 ach= part=ADSP21060
+mode=link out= std=--c++20 cstd= ach= part=ADSP21060 stack= heap=
 ccopts= cppopts= inputs=
 while [ $# -gt 0 ]; do
   case $1 in
@@ -41,8 +55,13 @@ while [ $# -gt 0 ]; do
     -a) ach=$2; shift ;;
     -mADSP21060) part=ADSP21060 ;;
     -mADSP21478) part=ADSP21478 ;;
+    -mstack-size=*) stack=${1#-mstack-size=} ;;
+    -mheap-size=*) heap=${1#-mheap-size=} ;;
     -mADSP*) echo "sharc-cc: unknown processor $1 (ADSP21060 or ADSP21478)" >&2; exit 1 ;;
     --c++*) std=$1 ;;
+    -std=c89|-std=c90|-ansi) cstd= ;;
+    -std=c99|-std=c11|-std=c17) cstd=--${1#-std=} ;;
+    -std=*) echo "sharc-cc: unknown $1 (c89, c99, c11 or c17)" >&2; exit 1 ;;
     -I) cppopts="$cppopts -I$2"; shift ;;
     -I*|-D*|-U*) cppopts="$cppopts $1" ;;
     -O0) ;;     # g21k does not know -O0; no -O already means unoptimised
@@ -55,8 +74,8 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$inputs" ] || { echo "sharc-cc: no input files" >&2; exit 1; }
 case $part in
-  ADSP21060) lib=$R/lib;       ach=${ach:-$R/sharc21060.ach} ;;
-  ADSP21478) lib=$R/lib/21478; ach=${ach:-$R/sharc21478.ach} ;;
+  ADSP21060) lib=$R/lib;       ach=${ach:-$R/sharc21060.ach} crt0src=crt0.s ;;
+  ADSP21478) lib=$R/lib/21478; ach=${ach:-$R/sharc21478.ach} crt0src=crt0_21478.s ;;
 esac
 
 # -mainrts: main returns to start.c like any function; by default g21k
@@ -82,7 +101,15 @@ compile() {
         --no_exceptions --instantiate=local $cppopts --sys_include="$EDG/include_c++" \
         --sys_include="$R/include" --gen_c_file_name "$c" "$src"
       g21k $flag "$c" -o "$dst" ;;
-    *.c|*.s) g21k $flag "$src" -o "$dst" ;;
+    *.c)
+      if [ -n "$cstd" ]; then
+        c=$T/$(basename "${src%.*}").c89.c
+        EDG_BASE=$EDG/bases/sharc21k "$EDG/build/sharc/bin/cpfe" $cstd           $cppopts --sys_include="$R/include" --gen_c_file_name "$c" "$src"
+        g21k $flag "$c" -o "$dst"
+      else
+        g21k $flag "$src" -o "$dst"
+      fi ;;
+    *.s) g21k $flag "$src" -o "$dst" ;;
     *) echo "sharc-cc: don't know how to compile $src" >&2; exit 1 ;;
   esac
 }
@@ -110,5 +137,11 @@ g21k -c "$T/ctors.c" -o "$T/ctors.o"
 # The C++ runtime only when it was built: a C-only toolchain has no libcxx.a.
 cxxlib=
 [ -f "$lib/libcxx.a" ] && cxxlib=$lib/libcxx.a
-"$G/binutils/link/ld21k" -a "$ach" -o "${out:-a.exe}" "$lib/crt0.o" $objs \
+# crt0: the runtime's, or built again with the stack and heap sizes given
+crt0=$lib/crt0.o
+if [ -n "$stack$heap" ]; then
+  crt0=$T/crt0.o
+  g21k -O2 ${stack:+-DSTACK_WORDS=$stack} ${heap:+-DHEAP_WORDS=$heap}     -c "$R/src/$crt0src" -o "$crt0"
+fi
+"$G/binutils/link/ld21k" -a "$ach" -o "${out:-a.exe}" "$crt0" $objs \
   "$T/ctors.o" $cxxlib "$lib/libc.a"

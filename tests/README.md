@@ -10,7 +10,8 @@ first with `./build.sh`.
 
 Each test (`*.c`, `*.cpp`) prints `name=value` lines through `out.h`. The
 same source is built for the host with GCC and for the SHARC with
-`sharc-cc`; the outputs must match. By default every test runs at `-O0` and
+`sharc-cc`; the outputs must match. A test whose first line is
+`/* sharc-cc: FLAGS */` is built for the SHARC with those flags. By default every test runs at `-O0` and
 `-O2`. Outputs are kept in `tests/out/`.
 
 Tests avoid what legitimately differs between the two: `char`, `short`,
@@ -24,6 +25,9 @@ divides by a reciprocal approximation, so quotients are checked to ~2^-21).
 | `float.c` | float arithmetic (bit-exact where IEEE requires it), conversions |
 | `control.c` | calls, recursion, function pointers, varargs, switch tables, bitfields, structs by value, goto |
 | `memory.c` | malloc/free/realloc/calloc (including coalescing), string functions |
+| `c11.c` | C99/C11 through EDG (`-std=c11`): declarations anywhere, designated initialisers, compound literals, `_Bool`, inline, 64-bit shift registers |
+| `msub.c` | a multiply-subtract whose minuend reaches MRF through two registers (reload1.c's tertiary input reload) |
+| `sfconst.c` | a register holding a float constant is not taken for an int constant (reload's `find_equiv_reg`) |
 | `cxx.cpp` | virtual and multiple inheritance, dynamic_cast, typeid, templates, lambdas, move, guarded statics, new[]/delete[], placement new |
 
 ## GCC torture tests

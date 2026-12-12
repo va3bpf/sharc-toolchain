@@ -6,7 +6,8 @@
 #
 # Needs sim/sharcsim (make -C sim) and the runtime (runtime/build.sh).
 # Prints PASS/FAIL per test and optimisation level; exits non-zero on any
-# failure.  Outputs are kept in tests/out/.
+# failure.  Outputs are kept in tests/out/.  A test whose first line is
+# "/* sharc-cc: FLAGS */" is built for the SHARC with those flags.
 T=$(cd "$(dirname "$0")" && pwd)
 G=$(dirname "$T")
 levels= tests=
@@ -34,9 +35,11 @@ for t in $tests; do
     fail=1
     continue
   fi
+  # sharc-cc flags of this test: a first line "/* sharc-cc: FLAGS */"
+  flags=$(sed -n '1s|^/\* sharc-cc: \(.*\) \*/$|\1|p' "$T/$t")
   for O in $levels; do
     tag=$name$O
-    if ! "$G/sharc-cc" $O -I"$T" "$T/$t" -o "$T/out/$tag.exe" > "$T/out/$tag.build" 2>&1; then
+    if ! "$G/sharc-cc" $O $flags -I"$T" "$T/$t" -o "$T/out/$tag.exe" > "$T/out/$tag.build" 2>&1; then
       echo "FAIL $tag: SHARC build failed (tests/out/$tag.build)"
       fail=1
       continue

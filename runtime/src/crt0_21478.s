@@ -6,6 +6,16 @@
    stack at seg_stak, and calls __sharc_start (start.c), which runs static
    initialisers and main. */
 
+/* The stack and the heap, in words: sharc-cc -mstack-size= and
+   -mheap-size= build this file again with others.  The .ach file's
+   seg_stak and seg_heap must be at least this long. */
+#ifndef STACK_WORDS
+#define STACK_WORDS 0x1f00
+#endif
+#ifndef HEAP_WORDS
+#define HEAP_WORDS 0x2000
+#endif
+
 .global ___sharc_entry;
 .global ___sharc_stack;
 .global ___sharc_heap;
@@ -27,7 +37,7 @@ ___sharc_entry:
 		l8=0; l9=0; l10=0; l11=0; l12=0; l13=0; l14=0; l15=0;
 		/* The stack grows down from the top of seg_stak; i7 is the stack
 		   pointer and i6 the frame pointer. */
-		i7=___sharc_stack + 0x1eff;
+		i7=___sharc_stack + STACK_WORDS - 1;
 		i6=i7;
 		cjump ___sharc_start (DB);
 		dm(i7,m7)=r2;
@@ -36,12 +46,12 @@ ___sharc_halt:	idle;
 		jump ___sharc_halt;
 .endseg;
 
-/* Sizes must match the segment lengths in sharc21478.ach. */
+/* Sizes: STACK_WORDS and HEAP_WORDS, above. */
 .segment /dm seg_stak;
-.var ___sharc_stack[0x1f00];
+.var ___sharc_stack[STACK_WORDS];
 .endseg;
 
 .segment /dm seg_heap;
-.var ___sharc_heap[0x1fff];
+.var ___sharc_heap[HEAP_WORDS - 1];
 .var ___sharc_heap_end;
 .endseg;
