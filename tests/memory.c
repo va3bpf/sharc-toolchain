@@ -3,6 +3,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* -1, 0 or 1: the C library only promises the sign */
+static int sign(int r)
+{
+  return (r > 0) - (r < 0);
+}
+
 int main(void)
 {
   int *blocks[20];
@@ -66,6 +72,11 @@ int main(void)
     out_i("strchr_at", (int)(strchr(h, 's') - h));
     out_i("strchr_none", strchr(h, 'z') == 0);
     out_i("strchr_nul", (int)(strchr(h, 0) - h));
+    out_i("strncmp_eq", sign(strncmp("DIRECT  ", "DIRECTOR", 6)));
+    out_i("strncmp_lt", sign(strncmp("DIRECA", "DIRECT", 6)));
+    out_i("strncmp_gt", sign(strncmp("abd", "abc", 3)));
+    out_i("strncmp_short", sign(strncmp("ab", "abc", 5)));
+    out_i("strncmp_zero", sign(strncmp("x", "y", 0)));
   }
   memset(t, 'x', 5);
   t[5] = 0;

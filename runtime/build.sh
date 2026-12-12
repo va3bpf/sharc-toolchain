@@ -55,7 +55,7 @@ build_target() {
   cc -c "$R/src/libc/malloc.c" -o "$o/c/malloc.o"
   cc -c "$R/src/libc/exit.c" -o "$o/c/exit.o"
   cc -c "$R/src/libc/stdio.c" -o "$o/c/stdio.o"
-  for f in memcpy memmove memset memcmp strlen strcmp strcpy strchr; do
+  for f in memcpy memmove memset memcmp strlen strcmp strcpy strchr strncmp; do
     cc -DL_$f -c "$R/src/libc/string.c" -o "$o/c/$f.o"
   done
   for f in abs labs; do

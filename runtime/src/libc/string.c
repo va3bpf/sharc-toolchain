@@ -146,3 +146,21 @@ char *strchr(const char *s, int c)
   return __strchrD(s, c);
 }
 #endif
+
+#ifdef L_strncmp
+/* strcmp over at most n characters */
+int __strncmpDD(const char *a, const char *b, size_t n)
+{
+  for (; n > 1 && *a && *a == *b; n--, a++, b++)
+    ;
+  if (n == 0)
+    return 0;
+  return *(const unsigned char *)a < *(const unsigned char *)b ? -1
+       : *(const unsigned char *)a > *(const unsigned char *)b;
+}
+
+int strncmp(const char *a, const char *b, size_t n)
+{
+  return __strncmpDD(a, b, n);
+}
+#endif
