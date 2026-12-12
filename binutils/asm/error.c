@@ -113,6 +113,7 @@ void message( long error_type )
     register int   i;
     char           *ptr;
     int            num_tabs;
+    int            n;
 
     putc( '\n', stderr );
     fprintf( stderr, "%%asm21000 - %s, line %d: ", src_name, (long) yylineno );
@@ -170,11 +171,15 @@ void message( long error_type )
 		   num_tabs++;
 	    }
 
-	    for( i = 0; i < strlen(lex_buff) - strlen(yytext) - num_tabs; ++i )
+	    /* in int: the lengths are size_t, and a negative difference
+	       would print dashes without end */
+	    n = (int)strlen(lex_buff) - (int)strlen(yytext) - num_tabs;
+	    for( i = 0; i < n; ++i )
 		 fputc( '-', stderr );
 
 	    fputc( '^', stderr );
-	    for( i= 0; i < strlen(buf) + strlen(yytext) - ((strlen(buf) <= 1) ? 3 : 2); i++ )
+	    n = (int)strlen(buf) + (int)strlen(yytext) - ((strlen(buf) <= 1) ? 3 : 2);
+	    for( i= 0; i < n; i++ )
 		 fputc( '-', stderr );
 	  }
 
