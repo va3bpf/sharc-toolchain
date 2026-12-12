@@ -5907,7 +5907,13 @@ find_equiv_reg (goal, insn, class, other, reload_reg_p, goalreg, mode)
 							  NULL_RTX))
 		      && rtx_equal_p (XEXP (tem, 0), goal)
 		      && (valueno = true_regnum (valtry = SET_DEST (pat))) >= 0)
-#ifdef ADI
+#ifndef ADI
+		  /* [sharc-toolchain] This block was "#ifdef ADI", so it was on
+		     for us, though the comment below says it was taken out.  It
+		     matched a CONST_INT goal against a word of a float
+		     CONST_DOUBLE's host double, so after "r4 = 0.5f" (low word
+		     0) a later "r4 = 0" was taken as already done and deleted
+		     by jump2.  Now it is really out.  */
 		  /* I (jak) took out this code on 1/15/93 because it produced
 		     bad results.  Specifically, we store SF mode constants in
 		     (const_double ) rtx's.  We store the double value in the
