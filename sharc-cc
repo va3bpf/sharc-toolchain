@@ -104,7 +104,7 @@ compile() {
     *.c)
       if [ -n "$cstd" ]; then
         c=$T/$(basename "${src%.*}").c89.c
-        EDG_BASE=$EDG/bases/sharc21k "$EDG/build/sharc/bin/cpfe" $cstd           $cppopts --sys_include="$R/include" --gen_c_file_name "$c" "$src"
+        EDG_BASE=$EDG/bases/sharc21k "$EDG/build/sharc/bin/cpfe" $cstd $EDGFLAGS $cppopts --sys_include="$R/include" --gen_c_file_name "$c" "$src"
         g21k $flag "$c" -o "$dst"
       else
         g21k $flag "$src" -o "$dst"
