@@ -284,6 +284,7 @@ uint32_t adsp21062_device::GET_UREG(int ureg)
 				case 0x6:   return m_core->laddr.pack();                /* LADDR (sharcsim) */
 				case 0x7:   return m_core->curlcntr;                    /* CURLCNTR */
 				case 0x8:   return m_core->lcntr;                       /* LCNTR */
+				case 0x9:   return (uint32_t)m_core->emuclk;            /* EMUCLK (sharcsim): one count an instruction cycle */
 				default:    throw emu_fatalerror("%s: GET_UREG: unknown register %08X at %08X", tag(), ureg, m_core->pc);
 			}
 			break;

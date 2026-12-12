@@ -180,6 +180,7 @@ struct alignas(16) adsp21062_device::sharc_internal_state
 	uint64_t px;
 
 	int icount;
+	uint64_t emuclk;    /* sharcsim: cycles run, read as EMUCLK */
 	uint64_t opcode;
 
 	uint32_t nfaddr;

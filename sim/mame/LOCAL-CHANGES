@@ -4,6 +4,11 @@ copyright Ville Linde) at the commit in UPSTREAM.  Local changes:
 - sharcops.hxx, GET_UREG: read PC (ureg 0x63) and LADDR (0x66), which g21k's
   call sequence needs ("dm(i7,m7)=pc").
 
+- sharcops.hxx, GET_UREG: EMUCLK (ureg 0x69), the cycles run so far
+  (sharcinternal.ipp emuclk, counted in ../sharcsim.cpp): one an
+  instruction, so a rough profile; the chip adds stalls (memory, latency)
+  that the simulator does not model.
+
 - sharcops.hxx, COMPUTE and SHIFT_OPERATION_IMM: the four "unimplemented
   operation" branches (ALU, multiplier, shifter by register, shifter by
   immediate) call ../compute_extra.hxx, which implements the classic

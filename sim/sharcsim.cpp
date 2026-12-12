@@ -553,6 +553,7 @@ void adsp21062_device::run(int cycles)
 		}
 
 		--m_core->icount;
+		++m_core->emuclk;
 	}
 }
 
