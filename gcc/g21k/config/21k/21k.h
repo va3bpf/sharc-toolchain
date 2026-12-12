@@ -646,6 +646,7 @@ extern char *temp_segment_name;	/* used to point to scratch space for macro '(TE
 	ACH_SWITCH( "ADSP21060",                    00000002000, SW_ADSP210Z3),\
 	ACH_SWITCH( "ADSP21061",                    00000006000, SW_ADSP21061),\
 	ACH_SWITCH( "ADSP21062",                    00000006000, SW_ADSP210Z4),\
+	ACH_SWITCH( "ADSP21478",                    00000002000, SW_ADSP21060),\
 	ACH_SWITCH( "no-doloops",                   00000020000, SW_NONE),\
 	ACH_SWITCH( "ainrts",                       00000040000, SW_NONE),\
 	ACH_SWITCH( "jdwrite",                      00000100000, SW_NONE),\
@@ -763,6 +764,7 @@ extern long target_flags;
  %{mADSP21062:-D__2106x__ -D__ADSP21062__ -DADSP21062} \
  %{mADSP21063:-D__2106x__ -D__ADSP21063__ -DADSP21063} \
  %{mADSP21064:-D__2106x__ -D__ADSP21064__ -DADSP21064} \
+ %{mADSP21478:-D__2147x__ -D__ADSP21478__ -DADSP21478} \
  %{g:-D__DEBUG__} \
  %{!ansi: %{!fno-short-double: -D__DOUBLES_ARE_FLOATS__}} "
 
@@ -770,7 +772,7 @@ extern long target_flags;
 
 #define ASM_SIGNATURE_SPEC "-ccdcd \
   %{mADSP21060:-ADSP21060} %{mADSP21061:-ADSP21060} %{mADSP21062:-ADSP21060} \
-  %{mADSP21063:-ADSP21060} %{mADSP21064:-ADSP21060}"
+  %{mADSP21063:-ADSP21060} %{mADSP21064:-ADSP21060} %{mADSP21478:-ADSP21478}"
 
 #ifdef RDP21K
 #define ASM_SPEC ASM_SIGNATURE_SPEC ## "%{a:%{a*}}%{!a:-a 21k.ach%s} "

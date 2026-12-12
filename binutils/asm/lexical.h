@@ -229,6 +229,17 @@ extern char   last_identifier[];
 #define EMUCLK2  222
 #define EMUN     223
 
+/* System registers that only the ADSP-2146x/2147x/2148x have. */
+#define FLAGS    224
+#define MMASK    225
+#define ASTATX   226
+#define ASTATY   227
+#define STKYX    228
+#define STKYY    229
+#define LIRPTL   230
+#define USTAT3   231
+#define USTAT4   232
+
 #ifndef MSDOS
 extern double atof( char *nptr );
 #endif

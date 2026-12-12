@@ -1,5 +1,6 @@
 #!/bin/sh
-# Compiler driver for SHARC (ADSP-2106x) programs, built from open tools:
+# Compiler driver for SHARC (ADSP-2106x, ADSP-2147x) programs, built from
+# open tools:
 #   C        -> g21k
 #   C++      -> EDG front end (SHARC build, C output) -> g21k
 #   assembly -> g21k's preprocessor and a21000
@@ -7,7 +8,13 @@
 # built first (runtime/build.sh).
 #
 #   sharc-cc [-c|-S] [-o out] [-O..] [-g] [-I dir] [-D..] [-U..] [--c++NN]
-#            [-a file.ach] files...      (.c .cpp .cc .cxx .s .o .a)
+#            [-mADSP21060|-mADSP21478] [-a file.ach] files...
+#                                         (.c .cpp .cc .cxx .s .o .a)
+#
+# -mADSP21060 (the default) links for the ADSP-21060's memory with a reset
+# vector.  -mADSP21478 assembles with the 2147x register numbers and links
+# with runtime/sharc21478.ach and runtime/lib/21478: no vector table, entry
+# at ___sharc_entry, for a boot kernel to load and jump to.
 #
 # Installed as sharc-c++ too; both behave the same, choosing the language
 # from each file's suffix.  Templates are instantiated with internal linkage
@@ -24,7 +31,7 @@ mkdir "$T/tools"
 ln -s "$G/gcc/g21k/cpp" "$G/gcc/g21k/cc1" "$G/binutils/asm/a21000" \
       "$G/binutils/link/ld21k" "$T/tools/"
 
-mode=link out= std=--c++20 ach=$R/sharc21060.ach
+mode=link out= std=--c++20 ach= part=ADSP21060
 ccopts= cppopts= inputs=
 while [ $# -gt 0 ]; do
   case $1 in
@@ -32,6 +39,9 @@ while [ $# -gt 0 ]; do
     -S) mode=asm ;;
     -o) out=$2; shift ;;
     -a) ach=$2; shift ;;
+    -mADSP21060) part=ADSP21060 ;;
+    -mADSP21478) part=ADSP21478 ;;
+    -mADSP*) echo "sharc-cc: unknown processor $1 (ADSP21060 or ADSP21478)" >&2; exit 1 ;;
     --c++*) std=$1 ;;
     -I) cppopts="$cppopts -I$2"; shift ;;
     -I*|-D*|-U*) cppopts="$cppopts $1" ;;
@@ -44,6 +54,10 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ -n "$inputs" ] || { echo "sharc-cc: no input files" >&2; exit 1; }
+case $part in
+  ADSP21060) lib=$R/lib;       ach=${ach:-$R/sharc21060.ach} ;;
+  ADSP21478) lib=$R/lib/21478; ach=${ach:-$R/sharc21478.ach} ;;
+esac
 
 # -mainrts: main returns to start.c like any function; by default g21k
 # jumps from main straight to exit with the status in r0, but exit takes it
@@ -53,7 +67,7 @@ done
 # turn it back on.
 case $ccopts in *-fstrength-reduce*) ;; *) ccopts="-fno-strength-reduce $ccopts" ;; esac
 g21k() {
-  ADI_DSP=$G/gcc/adi_dsp "$G/gcc/g21k/g21k" -B"$T/tools/" -mADSP21060 -mainrts \
+  ADI_DSP=$G/gcc/adi_dsp "$G/gcc/g21k/g21k" -B"$T/tools/" -m$part -mainrts \
     -nostdinc -I"$R/include" $cppopts $ccopts "$@"
 }
 
@@ -95,6 +109,6 @@ python3 "$R/tools/coff21k.py" ctors "$T/ctors.c" $objs
 g21k -c "$T/ctors.c" -o "$T/ctors.o"
 # The C++ runtime only when it was built: a C-only toolchain has no libcxx.a.
 cxxlib=
-[ -f "$R/lib/libcxx.a" ] && cxxlib=$R/lib/libcxx.a
-"$G/binutils/link/ld21k" -a "$ach" -o "${out:-a.exe}" "$R/lib/crt0.o" $objs \
-  "$T/ctors.o" $cxxlib "$R/lib/libc.a"
+[ -f "$lib/libcxx.a" ] && cxxlib=$lib/libcxx.a
+"$G/binutils/link/ld21k" -a "$ach" -o "${out:-a.exe}" "$lib/crt0.o" $objs \
+  "$T/ctors.o" $cxxlib "$lib/libc.a"

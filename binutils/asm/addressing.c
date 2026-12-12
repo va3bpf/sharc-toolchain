@@ -33,8 +33,67 @@
 *     mkc     4/12/89       created                  -----             *
 ***********************************************************************/
 
+/* The ADSP-2146x/2147x/2148x number groups 6 and 7 of the universal
+   registers differently from the 2106x (ADSP-214xx SHARC Processor
+   Programming Reference, "Universal Registers"):
+
+     group 6: 0 FADDR  1 DADDR  3 PC  4 PCSTK  5 PCSTKP  6 LADDR
+              7 CURLCNTR  8 LCNTR  9 EMUCLK  A EMUCLK2  B PX  C PX1
+              D PX2  E TPERIOD  F TCOUNT
+     group 7: 0 USTAT1  1 USTAT2  2 MODE1  3 MMASK  4 MODE2  5 FLAGS
+              6 ASTATX  7 ASTATY  8 STKYX  9 STKYY  A IRPTL  B IMASK
+              C IMASKP  D LIRPTL  E USTAT3  F USTAT4
+
+   ASTAT and STKY name ASTATX and STKYX there.  Returns -1 for a
+   register these parts number like the 2106x, or do not have.  */
+extern short P2147x;
+
+static long reg_2147x(long reg)
+{
+    switch( (int) reg )
+    {
+        case EMUCLK:  return( 0x69 );
+        case EMUCLK2: return( 0x6A );
+        case PX:      return( 0x6B );
+        case PX1:     return( 0x6C );
+        case PX2:     return( 0x6D );
+        case TPERIOD: return( 0x6E );
+        case TCOUNT:  return( 0x6F );
+
+        case MODE1:   return( 0x72 );
+        case MMASK:   return( 0x73 );
+        case MODE2:   return( 0x74 );
+        case FLAGS:   return( 0x75 );
+        case ASTAT:
+        case ASTATX:  return( 0x76 );
+        case ASTATY:  return( 0x77 );
+        case STKY:
+        case STKYX:   return( 0x78 );
+        case STKYY:   return( 0x79 );
+        case IRPTL:   return( 0x7A );
+        case IMASK:   return( 0x7B );
+        case IMASKP:  return( 0x7C );
+        case LIRPTL:  return( 0x7D );
+        case USTAT3:  return( 0x7E );
+        case USTAT4:  return( 0x7F );
+        default:      return( -1 );
+    }
+}
+
 long get_register_number(register long reg)
 {
+    if( P2147x )
+    {
+        long r = reg_2147x( reg );
+        if( r >= 0 )
+            return( r );
+    }
+    else if( reg >= FLAGS && reg <= USTAT4 )
+    {
+        USER_ERROR( "This register needs an ADSP-2147x (-ADSP21478)." );
+        return( REG_USTAT1 );
+    }
+
     switch( (int) reg )
     {
         case R0:      return( REG_R0 );

@@ -1,0 +1,25 @@
+.system g21k_runtime_ADSP21478;
+! Memory map for g21k programs on the ADSP-21478, loaded by a boot kernel
+! that keeps the interrupt vector table (IW 0x8C000..0x8C0FF) to itself and
+! jumps to ___sharc_entry (crt0_21478.s) when the load is done.
+! The seg_stak and seg_heap lengths must match the arrays in crt0_21478.s.
+!
+! Block 0: instructions at IW 0x8C000.., the same RAM as NW 0x92000..
+! (three normal words hold two instructions). Block 1: NW 0xB2000..0xB9FFF.
+
+.processor = ADSP21478;
+
+!       code, block 0: IW 0x8C100..0x8E9FF (NW 0x92180..0x95EFF)
+.segment/ram/begin = 0x0008c100 /end = 0x0008e9ff /pm   seg_pmco;
+!       ld21k's table of ADI runtime variables; crt0 does not use it
+.segment/ram/begin = 0x0008ea00 /end = 0x0008ea7f /pm   seg_init;
+!       32-bit data in program memory, block 0: NW 0x96000..0x99FFF
+.segment/ram/begin = 0x00096000 /end = 0x00099fff /pm /WIDTH=32  seg_pmda;
+!       data, block 1
+.segment/ram/begin = 0x000b2000 /end = 0x000b5fff /dm /WIDTH=32  seg_dmda;
+!       heap, block 1
+.segment/ram/begin = 0x000b6000 /end = 0x000b7fff /dm /WIDTH=32  seg_heap;
+!       stack, block 1 (0xB9F00..0xB9FFF is left to the boot kernel)
+.segment/ram/begin = 0x000b8000 /end = 0x000b9eff /dm /WIDTH=32  seg_stak;
+
+.endsys;

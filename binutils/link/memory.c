@@ -348,6 +348,7 @@ is_z (int proc)
     case ACH_ADSP210Z3:
     case ACH_ADSP21061:
     case ACH_ADSP210Z4:
+    case ACH_ADSP2147X:  /* one address space, sections have widths */
       return 1;
     default:
       return 0;

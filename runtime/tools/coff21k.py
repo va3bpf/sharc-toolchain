@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
-"""COFF helpers for the 21k binutils: symbol listing, archives, constructor tables.
+"""COFF helpers for the 21k binutils: symbol listing, archives, constructor
+tables, memory images.
 
     coff21k.py syms FILE.o...           print "D name" / "U name" for globals
     coff21k.py ar LIB.a FILE.o...       write an archive that ld21k can search
     coff21k.py ctors OUT.c FILE.o|LIB.a...
                                         write a C table of the __sti__* static
                                         initialisers defined in the inputs
+    coff21k.py dump PROG.exe [SECTION...]
+                                        print the memory image of a linked
+                                        program, one word a line:
+                                          "ADDR i VALUE"  48-bit instruction
+                                          "ADDR d VALUE"  32-bit data word
+                                          "ADDR s NAME"   global symbol
+                                        (hex addresses and values); with
+                                        SECTIONs, only those are printed
 
 ld21k reads a System V style archive whose symbol directory ("/" member) holds
 host-endian 32-bit words, so GNU ar's big-endian directory does not work; this
@@ -37,6 +46,67 @@ def coff_symbols(data):
         if sclass == C_EXT:
             yield name, scnum != 0
         i += 1 + numaux
+
+
+# Section flags (include/scnhdr.h in the binutils).
+SEC_PM = 0x1
+SEC_DM = 0x2
+SEC_32 = 0x20
+
+
+def sections(data):
+    """Yield (name, address, flags, contents) for each section of a COFF file."""
+    _magic, nscns, _time, _symptr, _nsyms, opthdr, _flags = struct.unpack_from("<HHIIIHH", data, 0)
+    for i in range(nscns):
+        raw, _paddr, vaddr, size, scnptr, *_rest, flags = struct.unpack_from(
+            "<8sIIIIIIHHI", data, 20 + opthdr + 40 * i)
+        yield raw.rstrip(b"\0").decode(), vaddr, flags, data[scnptr:scnptr + size] if scnptr else b""
+
+
+def section_words(flags, body):
+    """The (kind, value) words of a section's contents.
+
+    Instructions are 6 bytes, big-endian.  Data in a 32-bit wide program
+    memory section is 6 bytes too, the value in the top four; data memory
+    words are 5 bytes, the value in the top four (the low byte is the 40-bit
+    extension)."""
+    if flags & SEC_PM:
+        for i in range(0, len(body) - 5, 6):
+            v = int.from_bytes(body[i:i + 6], "big")
+            yield ("d", v >> 16) if flags & SEC_32 else ("i", v)
+    elif flags & SEC_DM:
+        for i in range(0, len(body) - 4, 5):
+            yield "d", int.from_bytes(body[i:i + 5], "big") >> 8
+
+
+def global_symbols(data):
+    """Yield (name, value) for each defined external symbol."""
+    _magic, _nscns, _time, symptr, nsyms, _opthdr, _flags = struct.unpack_from("<HHIIIHH", data, 0)
+    strtab = symptr + nsyms * 18
+    i = 0
+    while i < nsyms:
+        off = symptr + i * 18
+        raw = data[off:off + 8]
+        value, scnum, _type, sclass, numaux = struct.unpack_from("<IhHBB", data, off + 8)
+        if raw[:4] == b"\0\0\0\0":
+            (stroff,) = struct.unpack_from("<I", raw, 4)
+            name = data[strtab + stroff:data.index(b"\0", strtab + stroff)].decode()
+        else:
+            name = raw.rstrip(b"\0").decode()
+        if sclass == C_EXT and scnum > 0:
+            yield name, value
+        i += 1 + numaux
+
+
+def dump(path, only):
+    data = Path(path).read_bytes()
+    for name, value in sorted(global_symbols(data), key=lambda s: s[1]):
+        print(f"{value:06x} s {name}")
+    for name, addr, flags, body in sections(data):
+        if only and name not in only:
+            continue
+        for n, (kind, v) in enumerate(section_words(flags, body)):
+            print(f"{addr + n:06x} i {v:012x}" if kind == "i" else f"{addr + n:06x} d {v:08x}")
 
 
 def archive_members(data):
@@ -116,6 +186,8 @@ def main():
         write_archive(args[0], args[1:])
     elif cmd == "ctors":
         write_ctors(args[0], args[1:])
+    elif cmd == "dump":
+        dump(args[0], set(args[1:]))
     else:
         sys.exit(__doc__)
 

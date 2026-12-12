@@ -22,6 +22,7 @@
 
 static PM_WORD this_is_it = {0, 0, 0, 0, 0, 0};
 extern short Z3;
+extern short P2147x;
 
 /***********************************************************************
 *                                                                      *
@@ -527,9 +528,23 @@ void instr_type5( register ILNODE *instr )
 	USER_ERROR( "Transfers between univeral registers and the PX register are illegal." );
     }
 
+    if( P2147x )
+    {
+        /* 2147x: 011 1 0 src[6:2] cond[4:0] src[1:0] dest[7:0] compute.
+           Their universal register numbers have only 7 bits; the source
+           is split around the condition.  */
+        long src = instr->src_ureg & 0x7FL;
+        this_is_it[0] = (char) (0x70L | ((src >> 4) & 0x7L));
+        this_is_it[1] = (char) (((src & 0xCL) << 4) | ((instr->cond & 0x1FL) << 1)
+                                | ((src & 0x2L) >> 1));
+        this_is_it[2] = (char) (((src & 0x1L) << 7) | ((instr->dest_ureg & 0xFEL) >> 1));
+    }
+    else
+    {
     this_is_it[0] = (char) (0x70L | ((instr->src_ureg & 0xF0L) >> 4));
     this_is_it[1] = (char) (((instr->src_ureg & 0x0FL) << 4) | ((instr->cond & 0x1EL) >> 1));
     this_is_it[2] = (char) (((instr->cond & 0x1L) << 7) | ((instr->dest_ureg & 0xFEL) >> 1));
+    }
     this_is_it[3] = (char) (((instr->dest_ureg & 0x1L) << 7) | COMPUTE_TOP7( compute ));
     this_is_it[4] = (char) COMPUTE_MIDDLE8( compute );
     this_is_it[5] = (char) COMPUTE_BOTTOM8( compute );

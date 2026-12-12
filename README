@@ -19,3 +19,27 @@ The build doesn't need edgcpp's tests or prebuilt builtins (3.7 GB); to
 remove them from the checkout:
 
     git -C edgcpp sparse-checkout set --no-cone '/*' '!/tests/' '!/dev_tools/builtins/'
+
+ADSP-21478 (and the rest of the 2146x/2147x/2148x family)
+----------------------------------------------------------
+
+    sharc-cc -mADSP21478 -O2 prog.c -o prog.exe
+
+g21k's code for the 2106x runs on the 2147x; what differs is the encoding,
+and the assembler handles it (a21000 -ADSP21478):
+
+- Universal register groups 6 and 7 are numbered differently (MODE1 is 0x72,
+  not 0x7B; IMASK 0x7B; PX 0x6B, not 0xDB). The 2147x's own registers are
+  there too: FLAGS, MMASK, ASTATX/ASTATY, STKYX/STKYY, LIRPTL, USTAT3/USTAT4
+  (ASTAT and STKY mean ASTATX and STKYX).
+- Ureg = Ureg moves (type 5) put the source register around the condition.
+
+The program is linked with runtime/sharc21478.ach and runtime/lib/21478: no
+interrupt vector table, entry at ___sharc_entry (runtime/src/crt0_21478.s),
+code from IW 0x8C100 and data in block 1 from 0xB2000. It is meant for a
+boot kernel that keeps the vector table, loads the program and jumps to the
+entry. runtime/tools/coff21k.py dump prints a linked program's memory image
+for such a loader.
+
+sharcsim simulates the ADSP-21060 only, so tests/run.sh does not cover
+-mADSP21478 builds.

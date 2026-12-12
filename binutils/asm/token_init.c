@@ -338,6 +338,16 @@ static struct dope
     "IMASK",     SYSTEM_REGISTER,          IMASK,
     "STKY",      SYSTEM_REGISTER,          STKY,
     "IMASKP",    SYSTEM_REGISTER,          IMASKP,
+    /* ADSP-2147x only (see get_register_number) */
+    "FLAGS",     SYSTEM_REGISTER,          FLAGS,
+    "MMASK",     SYSTEM_REGISTER,          MMASK,
+    "ASTATX",    SYSTEM_REGISTER,          ASTATX,
+    "ASTATY",    SYSTEM_REGISTER,          ASTATY,
+    "STKYX",     SYSTEM_REGISTER,          STKYX,
+    "STKYY",     SYSTEM_REGISTER,          STKYY,
+    "LIRPTL",    SYSTEM_REGISTER,          LIRPTL,
+    "USTAT3",    SYSTEM_REGISTER,          USTAT3,
+    "USTAT4",    SYSTEM_REGISTER,          USTAT4,
     
     "DAI1",      MISC_REGISTER,            DAI1,
     "DAI2",      MISC_REGISTER,            DAI2,

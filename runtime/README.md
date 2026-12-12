@@ -7,7 +7,8 @@ Build it once, after g21k and the SHARC build of the EDG front end:
 
     runtime/build.sh            # EDG checkout in $EDG, default ../edgcpp
 
-This produces `lib/crt0.o`, `lib/libc.a` and `lib/libcxx.a`. Linking without
+This produces `lib/crt0.o`, `lib/libc.a` and `lib/libcxx.a`, and the same
+for the ADSP-21478 in `lib/21478/` (`sharc-cc -mADSP21478`). Linking without
 `-c`/`-S` then just works:
 
     sharc-cc -O2 prog.c -o prog.exe
@@ -27,13 +28,14 @@ This produces `lib/crt0.o`, `lib/libc.a` and `lib/libcxx.a`. Linking without
 
 | Piece | Source | Notes |
 |---|---|---|
-| Reset vector, register set-up | `src/crt0.s` | Sets the fixed modify registers g21k assumes (m5/m13 = 0, m6/m14 = 1, m7/m15 = -1), clears all L registers, sets MODE1.RND32, points i7/i6 at the top of `seg_stak`. Other interrupt vectors just return. |
+| Reset vector, register set-up | `src/crt0.s` (`src/crt0_21478.s`: no vectors, entered at `___sharc_entry`) | Sets the fixed modify registers g21k assumes (m5/m13 = 0, m6/m14 = 1, m7/m15 = -1), clears all L registers, sets MODE1.RND32, points i7/i6 at the top of `seg_stak`. Other interrupt vectors just return. |
 | C entry | `src/start.c` | Runs static initialisers, then `exit(main(0, 0))`. |
 | Static initialisers | `tools/coff21k.py ctors` | The link driver collects the `__sti__*` functions EDG emits into `__sharc_ctors`. |
 | C library | `src/libc/` | `malloc`/`free`/`calloc`/`realloc` (first-fit over `seg_heap`), string functions, `exit`/`abort`/`atexit`/`__cxa_atexit`, unformatted stdio. |
 | Compiler helpers | `src/libgcc/` | 32-bit division (shift-subtract loops), and `long long` helpers from g21k's `libgcc2.c`. |
 | C++ runtime | EDG `lib_src/` | `operator new`/`delete`, `dynamic_cast`, `typeid`, type-info vtables, guard variables, pure-virtual handler. Built without exceptions. |
-| Memory map | `sharc21060.ach` | ADSP-21060 internal memory. `seg_stak`/`seg_heap` sizes must match `crt0.s`. |
+| Memory map | `sharc21060.ach`, `sharc21478.ach` | ADSP-21060 internal memory; ADSP-21478 memory after a boot kernel's vector table. `seg_stak`/`seg_heap` sizes must match the crt0. |
+| Memory image | `tools/coff21k.py dump` | A linked program's words and symbols, one a line, for a boot loader to pack. |
 | Archives | `tools/coff21k.py ar` | ld21k reads a System V archive with a host-endian symbol directory, which GNU ar does not write. |
 
 ## g21k naming conventions to know

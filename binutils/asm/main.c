@@ -35,6 +35,7 @@ short True_doubles = TRUE;
 short Flag_undefineds = FALSE;
 short Gcc_compiled;
 short Z3;
+short P2147x;   /* -ADSP2146x/2147x/2148x: that family's register numbers */
 
 char list_name[MAX_FILE_NAME_SIZE];
 char obj_name[MAX_FILE_NAME_SIZE], *file_name_ptr;
@@ -86,6 +87,7 @@ int main( int argc, char **argv )
 
     Gcc_compiled = FALSE;
     Z3 = FALSE;
+    P2147x = FALSE;
 
     init_std_io();
 
@@ -209,6 +211,10 @@ int main( int argc, char **argv )
 		     case 'A':
 		       if(!strncmp((char *)(arg_str+4),"21060",5))
 			   Z3 = TRUE;
+		       else if(!strncmp((char *)(arg_str+4),"2146",4) ||
+			       !strncmp((char *)(arg_str+4),"2147",4) ||
+			       !strncmp((char *)(arg_str+4),"2148",4))
+			   Z3 = P2147x = TRUE;   /* a 2106x superset */
 		       else {
 			   fprintf( stderr,"Illegal switch '%s'\n", arg_str );
 			   usage();
@@ -328,6 +334,8 @@ static void usage( void )
     fprintf( stderr, "\t-r\tRemove pre-processor output\n" );
     fprintf( stderr, "\t-v\tVerbose\n" );
     fprintf( stderr, "\t-w\tSuppress warning messages\n" );
+    fprintf( stderr, "\t-ADSP21060\tADSP-2106x code\n" );
+    fprintf( stderr, "\t-ADSP21478\tADSP-2146x/2147x/2148x code (their register numbers)\n" );
     fprintf( stderr, "\n" );
 }
 
