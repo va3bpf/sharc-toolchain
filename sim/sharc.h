@@ -9,6 +9,7 @@
 #include "emu.h"
 
 #include <utility>
+#include <vector>
 
 class sharc_disassembler;
 
@@ -60,6 +61,7 @@ public:
 	void run(int cycles);
 	bool idle() const;
 	uint32_t pc() const;
+	void set_pc(uint32_t a);
 	uint32_t dm_ireg(int n) const;   // I0-I7
 	const char *tag() const { return "sharc"; }
 
@@ -68,6 +70,16 @@ public:
 	uint32_t m_blocks[2][0x10000];
 	bool m_trace = false;
 	uint32_t m_log_base = 0, m_log_words = 0;   // __sharc_log, echoed to stdout
+
+	// ADSP-21478 (sharcsim -p21478, sharc-cc -mADSP21478 programs): its
+	// memory map, and its instruction encoding translated to the 2106x one
+	// at each fetch (see xlate_2147x in sharcsim.cpp).
+	bool m_2147x = false;
+	std::vector<uint64_t> m_iw;          // IW 0x8C000..0x91FFF, the code
+	std::vector<uint32_t> m_nw0, m_nw1;  // NW 0x92000..0x99FFF, 0xB2000..0xB9FFF
+	void enable_2147x();
+	uint32_t *nw_2147x(uint32_t address);
+	static uint64_t xlate_2147x(uint64_t op);
 
 	uint64_t pm_r(unsigned block, uint32_t offset);
 	void pm_w(unsigned block, uint32_t offset, uint64_t data, uint64_t mem_mask = ~uint64_t(0));

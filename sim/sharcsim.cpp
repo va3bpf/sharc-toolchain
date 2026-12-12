@@ -5,7 +5,7 @@
 // would: internal memory, the reset state, the run loop and a loader for
 // ld21k executables.  DMA, external memory and timers are not modelled.
 //
-//   sharcsim [-t] [-c cycles] program.exe
+//   sharcsim [-t] [-p21478] [-c cycles] program.exe
 //
 // Runs until the program idles with interrupts disabled, which is what
 // exit() and abort() in the g21k runtime do, echoing whatever the program
@@ -13,6 +13,8 @@
 // (abort, an unimplemented instruction or the cycle limit give 134).
 //
 //   -t         trace every instruction to stderr
+//   -p21478    an ADSP-21478 program (sharc-cc -mADSP21478): its memory map
+//              and instruction encoding, started at ___sharc_entry
 //   -c cycles  stop after this many cycles (default 100000000)
 
 #include "sharc.h"
@@ -98,6 +100,80 @@ std::string util::detail::format(const char *fmt, const std::vector<fmt_arg> &ar
 }
 
 // ---------------------------------------------------------------------------
+// ADSP-21478 (-p21478): programs built with sharc-cc -mADSP21478 for a boot
+// kernel to load (runtime/sharc21478.ach): code at IW 0x8C100 up, data in
+// block 1 (NW 0xB2000..0xB9FFF) and block 0 above the code (NW 0x98000 up).
+// The code is kept apart from block 0s normal words: nothing here reads
+// the code as data. The peripheral registers (below 0x40000) read 0 and
+// ignore writes.
+
+void adsp21062_device::enable_2147x()
+{
+	m_2147x = true;
+	m_iw.assign(0x92000 - 0x8C000, 0);
+	m_nw0.assign(0x8000, 0);
+	m_nw1.assign(0x8000, 0);
+}
+
+uint32_t *adsp21062_device::nw_2147x(uint32_t address)
+{
+	if (address >= 0x92000 && address < 0x9A000)
+		return &m_nw0[address - 0x92000];
+	if (address >= 0xB2000 && address < 0xBA000)
+		return &m_nw1[address - 0xB2000];
+	return nullptr;
+}
+
+// The 2147x numbers of universal registers in groups 6 and 7 (ADSP-214xx
+// Programming Reference; binutils/asm/addressing.c) to the 2106x ones that
+// MAMEs core uses. Others are numbered alike.
+static int ureg_2106x(int r)
+{
+	switch (r)
+	{
+	case 0x6B: return 0xDB;   // PX
+	case 0x6C: return 0xDC;   // PX1
+	case 0x6D: return 0xDD;   // PX2
+	case 0x72: return 0x7B;   // MODE1
+	case 0x74: return 0x7A;   // MODE2
+	case 0x76: return 0x7C;   // ASTAT(X)
+	case 0x78: return 0x7E;   // STKY(X)
+	case 0x7A: return 0x79;   // IRPTL
+	case 0x7B: return 0x7D;   // IMASK
+	default:   return r;
+	}
+}
+
+// A 2147x instruction word as the 2106x encodes the same instruction:
+//   type 5 (Ureg = Ureg): 2147x 011 1 0 src[6:2] cond src[1:0] dest[7:0],
+//                         2106x 011 1 src[7:0] cond dest[7:0];
+//   types 14, 15, 17 (a Ureg in bits 39..32) and type 18 (a group 7
+//   register in bits 35..32): the register numbers.
+uint64_t adsp21062_device::xlate_2147x(uint64_t op)
+{
+	unsigned const top8 = unsigned(op >> 40);
+	if ((op >> 43) == 0x0E)                                   // type 5
+	{
+		int src = int(((op >> 38) & 0x1F) << 2 | ((op >> 31) & 3));
+		int cond = int((op >> 33) & 0x1F);
+		int dst = int((op >> 23) & 0xFF);
+		return uint64_t(0x7) << 44 | uint64_t(ureg_2106x(src)) << 36 | uint64_t(cond) << 31 |
+			uint64_t(ureg_2106x(dst)) << 23 | (op & 0x7FFFFF);
+	}
+	if ((top8 >= 0x10 && top8 <= 0x13) || top8 == 0x0F || (top8 >> 5) == 0x5)   // 14, 17, 15
+	{
+		int r = int((op >> 32) & 0xFF);
+		return (op & ~(uint64_t(0xFF) << 32)) | uint64_t(ureg_2106x(r)) << 32;
+	}
+	if (top8 == 0x14)                                         // type 18
+	{
+		int r = ureg_2106x(0x70 | int((op >> 32) & 0xF)) & 0xF;
+		return (op & ~(uint64_t(0xF) << 32)) | uint64_t(r) << 32;
+	}
+	return op;
+}
+
+// ---------------------------------------------------------------------------
 // Memory, following MAME's ADSP-21060 maps (pgm_4m, data_4m)
 
 // 48-bit program words are packed into the 32-bit blocks in 16-bit thirds.
@@ -132,6 +208,14 @@ void adsp21062_device::pm_w(unsigned n, uint32_t offset, uint64_t data, uint64_t
 
 uint64_t adsp21062_device::program_space::read_qword(uint32_t address)
 {
+	if (dev->m_2147x)
+	{
+		if (address >= 0x8C000 && address < 0x92000)
+			return dev->m_iw[address - 0x8C000];
+		if (uint32_t *p = dev->nw_2147x(address))
+			return uint64_t(*p) << 16;     // 32-bit data in program memory
+		throw emu_fatalerror("program memory read from unmapped address %06X (PC %06X)", address, dev->pc());
+	}
 	if (address >= 0x20000 && address <= 0x29fff)
 		return dev->pm_r(0, address - 0x20000);
 	if (address >= 0x30000 && address <= 0x39fff)
@@ -141,6 +225,21 @@ uint64_t adsp21062_device::program_space::read_qword(uint32_t address)
 
 void adsp21062_device::program_space::write_qword(uint32_t address, uint64_t data, uint64_t mem_mask)
 {
+	if (dev->m_2147x)
+	{
+		if (address >= 0x8C000 && address < 0x92000)
+		{
+			uint64_t &w = dev->m_iw[address - 0x8C000];
+			w = (w & ~mem_mask) | (data & mem_mask);
+			return;
+		}
+		if (uint32_t *p = dev->nw_2147x(address))
+		{
+			*p = uint32_t(data >> 16);
+			return;
+		}
+		throw emu_fatalerror("program memory write to unmapped address %06X (PC %06X)", address, dev->pc());
+	}
 	if (address >= 0x20000 && address <= 0x29fff)
 		return dev->pm_w(0, address - 0x20000, data, mem_mask);
 	if (address >= 0x30000 && address <= 0x39fff)
@@ -150,6 +249,14 @@ void adsp21062_device::program_space::write_qword(uint32_t address, uint64_t dat
 
 uint32_t adsp21062_device::data_space::read_dword(uint32_t address)
 {
+	if (dev->m_2147x)
+	{
+		if (address < 0x40000)
+			return 0;
+		if (uint32_t *p = dev->nw_2147x(address))
+			return *p;
+		throw emu_fatalerror("data memory read from unmapped address %08X (PC %06X)", address, dev->pc());
+	}
 	if (address <= 0xff)
 		return dev->iop_r(address);
 	if (address >= 0x20000 && address <= 0x3ffff)
@@ -166,6 +273,19 @@ uint32_t adsp21062_device::data_space::read_dword(uint32_t address)
 
 void adsp21062_device::data_space::write_dword(uint32_t address, uint32_t data)
 {
+	if (dev->m_2147x)
+	{
+		if (address < 0x40000)
+			return;
+		if (uint32_t *p = dev->nw_2147x(address))
+		{
+			*p = data;
+			if (address - dev->m_log_base < dev->m_log_words)
+				std::putchar(int(data & 0xff));
+			return;
+		}
+		throw emu_fatalerror("data memory write to unmapped address %08X (PC %06X)", address, dev->pc());
+	}
 	if (address <= 0xff)
 		return dev->iop_w(address, data);
 	if (address >= 0x20000 && address <= 0x3ffff)
@@ -372,6 +492,8 @@ void adsp21062_device::run(int cycles)
 		m_core->astat_old = m_core->astat;
 
 		m_core->opcode = m_program.read_qword(m_core->pc);
+		if (m_2147x)
+			m_core->opcode = xlate_2147x(m_core->opcode);
 		if (m_trace)
 		{
 			std::string text;
@@ -539,6 +661,7 @@ struct Executable
 
 } // namespace
 
+void adsp21062_device::set_pc(uint32_t a) { CHANGE_PC(a); }
 void adsp21062_device::program_write48(uint32_t a, uint64_t v) { m_program.write_qword(a, v); }
 void adsp21062_device::program_write32(uint32_t a, uint32_t v) { pm_write32(a, v); }
 void adsp21062_device::data_write32(uint32_t a, uint32_t v) { m_data.write_dword(a, v); }
@@ -546,13 +669,15 @@ uint32_t adsp21062_device::data_read32(uint32_t a) { return m_data.read_dword(a)
 
 int main(int argc, char **argv)
 {
-	bool trace = false;
+	bool trace = false, p2147x = false;
 	long long max_cycles = 100000000;
 	int i = 1;
 	for (; i < argc && argv[i][0] == '-'; i++)
 	{
 		if (!strcmp(argv[i], "-t"))
 			trace = true;
+		else if (!strcmp(argv[i], "-p21478"))
+			p2147x = true;
 		else if (!strcmp(argv[i], "-c") && i + 1 < argc)
 			max_cycles = atoll(argv[++i]);
 		else
@@ -569,9 +694,18 @@ int main(int argc, char **argv)
 		Executable exe(argv[i]);
 		auto cpu = std::make_unique<adsp21062_device>();
 		cpu->m_trace = trace;
+		if (p2147x)
+			cpu->enable_2147x();
 
 		exe.load(*cpu);
 		cpu->reset();
+		if (p2147x)
+		{
+			auto entry = exe.symbols.find("__sharc_entry");
+			if (entry == exe.symbols.end())
+				throw std::runtime_error("no ___sharc_entry: not a -mADSP21478 program");
+			cpu->set_pc(entry->second);
+		}
 		// Program output: every character stored into __sharc_log (see the
 		// runtime's stdio.c) is echoed as it is written (after loading,
 		// which writes the array's initial zeros).
@@ -609,7 +743,7 @@ int main(int argc, char **argv)
 			// DM(-1,I6) the return address (the call's last delay slot).
 			std::cerr << "sharcsim: abort() called\n";
 			uint32_t fp = cpu->dm_ireg(6);
-			for (int depth = 0; depth < 16 && fp >= 0x20000 && fp <= 0x3ffff; depth++)
+			for (int depth = 0; depth < 16 && (fp >= 0x20000 && fp <= 0x3ffff) || (p2147x && fp >= 0xB2000 && fp < 0xBA000); depth++)
 			{
 				uint32_t ret = cpu->data_read32(fp - 1);
 				std::cerr << "  called from " << exe.describe(ret) << '\n';
