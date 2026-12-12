@@ -6,6 +6,7 @@
 #ifndef SHARCSIM_SHARC_H
 #define SHARCSIM_SHARC_H
 
+#include <map>
 #include "emu.h"
 
 #include <utility>
@@ -69,6 +70,10 @@ public:
 	// maps (48-bit program words packed into 16-bit thirds).
 	uint32_t m_blocks[2][0x10000];
 	bool m_trace = false;
+	std::vector<uint64_t> m_prof;               // -P: instructions run at each PC (PC & 0xFFFFF)
+	std::vector<uint8_t> m_entry;               // -P: 1 at each function's first instruction
+	std::map<std::pair<uint32_t, uint32_t>, uint64_t> m_calls;   // -P: (from PC, entry) -> times
+	uint32_t m_prev_pc = 0;
 	uint32_t m_log_base = 0, m_log_words = 0;   // __sharc_log, echoed to stdout
 
 	// ADSP-21478 (sharcsim -p21478, sharc-cc -mADSP21478 programs): its

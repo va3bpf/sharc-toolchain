@@ -5,7 +5,7 @@
 // would: internal memory, the reset state, the run loop and a loader for
 // ld21k executables.  DMA, external memory and timers are not modelled.
 //
-//   sharcsim [-t] [-p21478] [-c cycles] program.exe
+//   sharcsim [-t] [-p21478] [-c cycles] [-P file] program.exe
 //
 // Runs until the program idles with interrupts disabled, which is what
 // exit() and abort() in the g21k runtime do, echoing whatever the program
@@ -16,11 +16,14 @@
 //   -p21478    an ADSP-21478 program (sharc-cc -mADSP21478): its memory map
 //              and instruction encoding, started at ___sharc_entry
 //   -c cycles  stop after this many cycles (default 100000000)
+//   -P file    a profile: the instructions run in each function (by the
+//              executable's code labels), the most first, into file
 
 #include "sharc.h"
 #include "mame/sharcinternal.ipp"
 #include "mame/sharc_dasm.h"
 
+#include <algorithm>
 #include <cinttypes>
 #include <cstdlib>
 #include <cstring>
@@ -28,6 +31,7 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <vector>
 #include <sstream>
 
 // ---------------------------------------------------------------------------
@@ -491,6 +495,14 @@ void adsp21062_device::run(int cycles)
 		m_core->astat_old_old = m_core->astat_old;
 		m_core->astat_old = m_core->astat;
 
+		if (!m_prof.empty())
+		{
+			uint32_t at = m_core->pc & 0xFFFFF;
+			m_prof[at]++;
+			if (m_entry[at])
+				m_calls[{m_prev_pc, at}]++;
+			m_prev_pc = at;
+		}
 		m_core->opcode = m_program.read_qword(m_core->pc);
 		if (m_2147x)
 			m_core->opcode = xlate_2147x(m_core->opcode);
@@ -625,6 +637,48 @@ struct Executable
 		}
 	}
 
+	// -P: the counts summed by function, the most first, with their share
+	void write_profile(const char *path, const std::vector<uint64_t> &prof,
+			const std::map<std::pair<uint32_t, uint32_t>, uint64_t> &calls) const
+	{
+		auto func = [&](uint32_t pc) -> std::string {
+			auto it = code_labels.upper_bound(pc);
+			return it == code_labels.begin() ? "?" : std::prev(it)->second;
+		};
+		std::map<std::string, uint64_t> by;
+		uint64_t total = 0;
+		for (uint32_t pc = 0; pc < prof.size(); pc++)
+		{
+			if (!prof[pc])
+				continue;
+			auto it = code_labels.upper_bound(pc);
+			std::string f = it == code_labels.begin() ? "?" : std::prev(it)->second;
+			by[f] += prof[pc];
+			total += prof[pc];
+		}
+		std::vector<std::pair<uint64_t, std::string>> v;
+		for (auto &[f, n] : by)
+			v.push_back({n, f});
+		std::sort(v.rbegin(), v.rend());
+		std::ofstream out(path);
+		out << util::string_format("%12" PRIu64 "  100.00%%  (total)\n", total);
+		for (auto &[n, f] : v)
+			out << util::string_format("%12" PRIu64 "  %6.2f%%  %s\n", n, 100.0 * n / total, f.c_str());
+		// the calls: caller -> callee, the most first (a jump within a
+		// function to its own start counts too)
+		std::map<std::pair<std::string, std::string>, uint64_t> edges;
+		for (auto &[k, n] : calls)
+			edges[{func(k.first), func(k.second)}] += n;
+		std::vector<std::tuple<uint64_t, std::string, std::string>> e;
+		for (auto &[k, n] : edges)
+			if (k.first != k.second)
+				e.push_back({n, k.first, k.second});
+		std::sort(e.rbegin(), e.rend());
+		out << "\ncalls:\n";
+		for (auto &[n, from, to] : e)
+			out << util::string_format("%12" PRIu64 "  %s -> %s\n", n, from.c_str(), to.c_str());
+	}
+
 	std::string describe(uint32_t pc) const
 	{
 		auto it = code_labels.upper_bound(pc);
@@ -672,6 +726,7 @@ int main(int argc, char **argv)
 {
 	bool trace = false, p2147x = false;
 	long long max_cycles = 100000000;
+	const char *prof_file = nullptr;
 	int i = 1;
 	for (; i < argc && argv[i][0] == '-'; i++)
 	{
@@ -681,6 +736,8 @@ int main(int argc, char **argv)
 			p2147x = true;
 		else if (!strcmp(argv[i], "-c") && i + 1 < argc)
 			max_cycles = atoll(argv[++i]);
+		else if (!strcmp(argv[i], "-P") && i + 1 < argc)
+			prof_file = argv[++i];
 		else
 			break;
 	}
@@ -695,6 +752,13 @@ int main(int argc, char **argv)
 		Executable exe(argv[i]);
 		auto cpu = std::make_unique<adsp21062_device>();
 		cpu->m_trace = trace;
+		if (prof_file)
+		{
+			cpu->m_prof.assign(1 << 20, 0);
+			cpu->m_entry.assign(1 << 20, 0);
+			for (auto &[a, name] : exe.code_labels)
+				cpu->m_entry[a & 0xFFFFF] = 1;
+		}
 		if (p2147x)
 			cpu->enable_2147x();
 
@@ -724,6 +788,9 @@ int main(int argc, char **argv)
 			cpu->run(chunk);
 			cycles += chunk;
 		}
+
+		if (prof_file)
+			exe.write_profile(prof_file, cpu->m_prof, cpu->m_calls);
 
 		auto sym = [&](const char *name) -> const uint32_t * {
 			auto it = exe.symbols.find(name);
