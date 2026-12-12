@@ -1909,7 +1909,11 @@ parallel_move_or_register_operand (op, mode)
      enum machine_mode mode;
 {
   if (mode == VOIDmode) mode = SImode;
-  return REG_P (op) || parallel_move_operand (op, mode);
+  /* Not MRF or MRB: these peepholes print a register by its name, and
+     "mrf" is no register the assembler takes outside the multiplier's
+     own instructions (a move is MR0F, as movsi prints it). */
+  return (REG_P (op) && !IS_MULT_ACC_REG (REGNO (op)))
+	 || parallel_move_operand (op, mode);
 }
 
 int
