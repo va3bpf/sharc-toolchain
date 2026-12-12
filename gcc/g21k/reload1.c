@@ -5424,6 +5424,17 @@ emit_reload_insns (insn)
 						    where);
 			      if (this_reload_insn == 0)
 				this_reload_insn = reload_insn;
+			      /* [sharc-toolchain] And on from the intermediate
+				 register into the reload register, as GCC does
+				 after a tertiary reload. The short cut below
+				 ("! special && !second_reload_reg") leaves the
+				 move to the cases that make it themselves, so it
+				 was lost here: a value for MRF (a multiply-
+				 subtract's minus operand) reached r12, and the
+				 insn read MRF without it.  */
+			      gen_input_reload (reloadreg, NULL_RTX,
+						second_reload_reg, where);
+			      oldequiv = second_reload_reg;
 			    }
 			  else
 			    {
