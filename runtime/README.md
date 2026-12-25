@@ -32,11 +32,36 @@ for the ADSP-21478 in `lib/21478/` (`sharc-cc -mADSP21478`). Linking without
 | C entry | `src/start.c` | Runs static initialisers, then `exit(main(0, 0))`. |
 | Static initialisers | `tools/coff21k.py ctors` | The link driver collects the `__sti__*` functions EDG emits into `__sharc_ctors`. |
 | C library | `src/libc/` | `malloc`/`free`/`calloc`/`realloc` (first-fit over `seg_heap`), string functions, `exit`/`abort`/`atexit`/`__cxa_atexit`, unformatted stdio. |
-| Compiler helpers | `src/libgcc/` | 32-bit division (shift-subtract loops), and `long long` helpers from g21k's `libgcc2.c`. |
+| Compiler helpers | `src/libgcc/` | 32-bit division: a float estimate made exact with the remainder (`divsi3.c`; a bit-by-bit loop took about 415 instructions), and `long long` helpers from g21k's `libgcc2.c`. |
 | C++ runtime | EDG `lib_src/` | `operator new`/`delete`, `dynamic_cast`, `typeid`, type-info vtables, guard variables, pure-virtual handler. Built without exceptions. |
 | Memory map | `sharc21060.ach`, `sharc21478.ach` | ADSP-21060 internal memory; ADSP-21478 memory after a boot kernel's vector table. `seg_stak`/`seg_heap` sizes must match the crt0. |
 | Memory image | `tools/coff21k.py dump` | A linked program's words and symbols, one a line, for a boot loader to pack. |
 | Archives | `tools/coff21k.py ar` | ld21k reads a System V archive with a host-endian symbol directory, which GNU ar does not write. |
+
+## Licence
+
+The files that a C program for the ADSP-21478 links by default are under
+the MIT licence (SPDX `MIT`, copyright The Open705 authors), so that a
+program built with this runtime can carry it under MIT:
+
+| File | Linked as |
+|---|---|
+| `src/crt0_21478.s` | `lib/21478/crt0.o`, or built again by `sharc-cc -mstack-size=`/`-mheap-size=` |
+| `src/start.c` | `__sharc_start` |
+| `src/libc/exit.c` | `exit`, `abort`, `atexit`, `__cxa_atexit`, `__dso_handle`, `__sharc_exit_status` |
+| `src/libgcc/divsi3.c` | `__divsi3`, `__modsi3`, `__udivsi3`, `__umodsi3` |
+| `src/noctors.c` | `__sharc_ctors` when a link brings no table (`sharc-cc` always does) |
+
+`sharc-cc` also links `ctors.o`, which `tools/coff21k.py ctors` writes for
+each program: a typedef and a table of the program's own static
+initialisers, a null word for a C program.
+
+The rest of the runtime has no licence statement yet: the ADSP-21060
+start-up (`src/crt0.s`), the other C library and libgcc files, the headers
+in `include/` and `tools/coff21k.py`. A program that calls `malloc`,
+`memcpy`, `strlen`, `putchar`, a `long long` helper or the C++ runtime
+links some of those too. Check with `coff21k.py syms` which archive members
+your program uses.
 
 ## g21k naming conventions to know
 
